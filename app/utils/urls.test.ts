@@ -67,6 +67,7 @@ describe("decodeURIComponentSafe", () => {
       expect(isAllowedLoginRedirect("/create")).toBe(false);
       expect(isAllowedLoginRedirect("/home")).toBe(false);
       expect(isAllowedLoginRedirect("/logout")).toBe(false);
+      expect(isAllowedLoginRedirect("/password-reset")).toBe(false);
     });
 
     test("should block paths starting with /auth/", () => {
@@ -100,6 +101,7 @@ describe("decodeURIComponentSafe", () => {
       expect(isAllowedLoginRedirect("/create?id=123")).toBe(false);
       expect(isAllowedLoginRedirect("/home?tab=recent")).toBe(false);
       expect(isAllowedLoginRedirect("/logout?redirect=true")).toBe(false);
+      expect(isAllowedLoginRedirect("/password-reset?token=abc")).toBe(false);
       expect(isAllowedLoginRedirect("/auth/login?next=/docs")).toBe(false);
       expect(isAllowedLoginRedirect("/s/share?token=abc")).toBe(false);
       expect(isAllowedLoginRedirect("/documents?search=test")).toBe(true);

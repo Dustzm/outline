@@ -1,0 +1,6 @@
+{
+  "id": "password",
+  "name": "Password",
+  "priority": 150,
+  "description": "Adds local password authentication."
+}

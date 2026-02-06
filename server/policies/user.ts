@@ -103,3 +103,11 @@ allow(User, "resendInvite", User, (actor, user) =>
     !!user?.isInvited
   )
 );
+
+allow(User, "adminResetPassword", User, (actor, user) =>
+  and(
+    //
+    isTeamAdmin(actor, user),
+    user?.id !== actor.id
+  )
+);

@@ -24,10 +24,12 @@ export default class AuthenticationHelper {
    */
   public static providersForTeam(team?: Team) {
     const isCloudHosted = env.isCloudHosted;
+    const localAuthProviders = new Set(["email", "passkeys", "password"]);
 
     return AuthenticationHelper.providers
-      .sort((hook) =>
-        hook.value.id === "email" || hook.value.id === "passkeys" ? 1 : -1
+      .sort((a, b) =>
+        Number(localAuthProviders.has(a.value.id)) -
+        Number(localAuthProviders.has(b.value.id))
       )
       .filter((hook) => {
         // Email sign-in is an exception as it does not have an authentication
@@ -42,7 +44,12 @@ export default class AuthenticationHelper {
           return team?.passkeysEnabled;
         }
 
-        // If no team return all possible authentication providers except email and passkeys.
+        // Local password sign-in is a first-party option toggled by team.
+        if (hook.value.id === "password") {
+          return team?.passwordSigninEnabled;
+        }
+
+        // If no team return all possible authentication providers except first-party local methods.
         if (!team) {
           return true;
         }

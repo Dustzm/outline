@@ -157,6 +157,10 @@ class Team extends ParanoidModel<
   @Column
   passkeysEnabled: boolean;
 
+  @Default(false)
+  @Column
+  passwordSigninEnabled: boolean;
+
   @Default(true)
   @Column
   documentEmbeds: boolean;

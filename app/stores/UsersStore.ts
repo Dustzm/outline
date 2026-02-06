@@ -117,6 +117,18 @@ export default class UsersStore extends Store<User> {
       id: user.id,
     });
 
+  @action
+  adminResetPassword = async (user: User): Promise<string | undefined> => {
+    const res = await client.post<{ data?: { resetLink?: string } }>(
+      `/users.password.adminReset`,
+      {
+        id: user.id,
+      }
+    );
+
+    return res?.data?.resetLink;
+  };
+
   /**
    * Returns users that are not in the given document, optionally filtered by a query.
    *

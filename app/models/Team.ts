@@ -58,6 +58,10 @@ class Team extends Model {
 
   @Field
   @observable
+  passwordSigninEnabled: boolean;
+
+  @Field
+  @observable
   subdomain: string | null | undefined;
 
   @Field

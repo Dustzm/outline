@@ -5,10 +5,21 @@ import InviteEmail from "@server/emails/templates/InviteEmail";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import { User, Team } from "@server/models";
+import { UserRecoveryTokenType } from "@server/models/UserRecoveryToken";
 import { UserFlag } from "@server/models/User";
 import type { APIContext } from "@server/types";
 import { DomainNotAllowedError } from "@server/errors";
 import { can } from "@server/policies";
+import { createRecoveryToken } from "@server/utils/recoveryToken";
+
+function getInvitePasswordSetupPath(token: string): string {
+  const search = new URLSearchParams({
+    token,
+    ref: "invite-email",
+  });
+
+  return `/password-reset?${search.toString()}`;
+}
 
 export type Invite = {
   name: string;
@@ -68,6 +79,7 @@ export default async function userInviter(
     (invite) => existingEmails.includes(invite.email)
   );
   const users = [];
+  const transaction = ctx.state.transaction;
 
   // send and record remaining invites
   for (const invite of filteredInvites) {
@@ -94,6 +106,19 @@ export default async function userInviter(
     );
     users.push(newUser);
 
+    const invitePath = env.LOCAL_AUTH_ENABLED
+      ? getInvitePasswordSetupPath(
+          await createRecoveryToken({
+            userId: newUser.id,
+            teamId: user.teamId,
+            type: UserRecoveryTokenType.PasswordSetup,
+            expiresInMinutes: 60 * 24 * 7,
+            createdById: user.id,
+            transaction,
+          })
+        )
+      : undefined;
+
     await new InviteEmail({
       to: invite.email,
       name: invite.name,
@@ -101,6 +126,7 @@ export default async function userInviter(
       actorEmail: user.email,
       teamName: team.name,
       teamUrl: team.url,
+      invitePath,
     }).schedule();
 
     if (env.isDevelopment) {

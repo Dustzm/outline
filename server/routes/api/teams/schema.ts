@@ -18,6 +18,8 @@ export const TeamsUpdateSchema = BaseSchema.extend({
     guestSignin: z.boolean().optional(),
     /** Whether signin with passkeys is enabled */
     passkeysEnabled: z.boolean().optional(),
+    /** Whether signin with local password is enabled */
+    passwordSigninEnabled: z.boolean().optional(),
     /** Whether third-party document embeds are enabled */
     documentEmbeds: z.boolean().optional(),
     /** Whether team members are able to create new collections */

@@ -13,6 +13,7 @@ export default function presentTeam(team: Team) {
     documentEmbeds: team.documentEmbeds,
     guestSignin: team.emailSigninEnabled,
     passkeysEnabled: team.passkeysEnabled,
+    passwordSigninEnabled: team.passwordSigninEnabled,
     subdomain: team.subdomain,
     domain: team.domain,
     url: team.url,

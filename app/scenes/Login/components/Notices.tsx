@@ -69,6 +69,13 @@ function Message({ notice }: { notice: string }) {
           try again in a few minutes.
         </Trans>
       );
+    case "password-auth-ratelimit":
+      return (
+        <Trans>
+          Too many failed password attempts. Please wait a few minutes and try
+          again.
+        </Trans>
+      );
     case "auth-error":
     case "state-mismatch":
       return (

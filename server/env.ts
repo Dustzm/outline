@@ -356,6 +356,45 @@ export class Environment {
   public ALLOWED_DOMAINS =
     environment.ALLOWED_DOMAINS ?? environment.GOOGLE_ALLOWED_DOMAINS;
 
+  /**
+   * Enables first-party local password authentication.
+   */
+  @Public
+  @IsBoolean()
+  public LOCAL_AUTH_ENABLED = this.toBoolean(
+    environment.LOCAL_AUTH_ENABLED ?? "false"
+  );
+
+  /**
+   * The system administrator email for local password bootstrap.
+   */
+  @IsOptional()
+  @IsEmail()
+  public SYSTEM_ADMIN_EMAIL = this.toOptionalString(environment.SYSTEM_ADMIN_EMAIL);
+
+  /**
+   * The system administrator password for local password bootstrap.
+   */
+  @IsOptional()
+  @Length(8, 128)
+  public SYSTEM_ADMIN_PASSWORD = this.toOptionalString(
+    environment.SYSTEM_ADMIN_PASSWORD
+  );
+
+  /**
+   * The display name used if a system admin user is created at bootstrap.
+   */
+  @IsOptional()
+  public SYSTEM_ADMIN_NAME = this.toOptionalString(environment.SYSTEM_ADMIN_NAME);
+
+  /**
+   * Force-reset the configured system admin password on startup.
+   */
+  @IsBoolean()
+  public SYSTEM_ADMIN_FORCE_PASSWORD_RESET = this.toBoolean(
+    environment.SYSTEM_ADMIN_FORCE_PASSWORD_RESET ?? "false"
+  );
+
   // Third-party services
 
   /**

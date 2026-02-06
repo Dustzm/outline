@@ -22,6 +22,7 @@ type UserPresentation = {
   color: string;
   role: UserRole;
   isSuspended: boolean;
+  hasPassword?: boolean;
   email?: string | null;
   language?: string;
   preferences?: UserPreferences | null;
@@ -49,6 +50,7 @@ export default function presentUser(
 
   if (options.includeDetails) {
     userData.email = user.email;
+    userData.hasPassword = user.hasPassword;
     userData.language = user.language || env.DEFAULT_LANGUAGE;
     userData.preferences = user.preferences;
     userData.notificationSettings = user.notificationSettings;

@@ -97,6 +97,15 @@ export const UsersUpdateSchema = BaseSchema.extend({
 
 export type UsersUpdateReq = z.infer<typeof UsersUpdateSchema>;
 
+export const UsersPasswordUpdateSchema = BaseSchema.extend({
+  body: z.object({
+    currentPassword: z.string().optional(),
+    password: z.string().min(8).max(128),
+  }),
+});
+
+export type UsersPasswordUpdateReq = z.infer<typeof UsersPasswordUpdateSchema>;
+
 export const UsersDeleteSchema = BaseSchema.extend({
   body: z.object({
     code: z.string().optional(),
@@ -173,6 +182,14 @@ export const UsersResendInviteSchema = BaseSchema.extend({
 });
 
 export type UsersResendInviteReq = z.infer<typeof UsersResendInviteSchema>;
+
+export const UsersPasswordAdminResetSchema = BaseSchema.extend({
+  body: BaseIdSchema,
+});
+
+export type UsersPasswordAdminResetReq = z.infer<
+  typeof UsersPasswordAdminResetSchema
+>;
 
 export const UsersInviteSchema = z.object({
   body: z.object({

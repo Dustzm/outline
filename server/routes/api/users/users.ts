@@ -5,11 +5,13 @@ import type { UserPreference } from "@shared/types";
 import { UserRole } from "@shared/types";
 import { UserRoleHelper } from "@shared/utils/UserRoleHelper";
 import { settingsPath } from "@shared/utils/routeHelpers";
+import { Second } from "@shared/utils/time";
 import { UserValidation } from "@shared/validations";
 import userInviter from "@server/commands/userInviter";
 import ConfirmUpdateEmail from "@server/emails/templates/ConfirmUpdateEmail";
 import ConfirmUserDeleteEmail from "@server/emails/templates/ConfirmUserDeleteEmail";
 import InviteEmail from "@server/emails/templates/InviteEmail";
+import PasswordResetEmail from "@server/emails/templates/PasswordResetEmail";
 import env from "@server/env";
 import { ValidationError } from "@server/errors";
 import logger from "@server/logging/Logger";
@@ -18,6 +20,7 @@ import { rateLimiter } from "@server/middlewares/rateLimiter";
 import { transaction } from "@server/middlewares/transaction";
 import validate from "@server/middlewares/validate";
 import { User, Team } from "@server/models";
+import { UserRecoveryTokenType } from "@server/models/UserRecoveryToken";
 import { UserFlag } from "@server/models/User";
 import { can, authorize } from "@server/policies";
 import { presentUser, presentPolicies } from "@server/presenters";
@@ -25,10 +28,47 @@ import type { APIContext } from "@server/types";
 import { RateLimiterStrategy } from "@server/utils/RateLimiter";
 import { safeEqual } from "@server/utils/crypto";
 import { getDetailsForEmailUpdateToken } from "@server/utils/jwt";
+import { hashPassword, verifyPassword } from "@server/utils/password";
+import { createRecoveryToken } from "@server/utils/recoveryToken";
 import pagination from "../middlewares/pagination";
 import * as T from "./schema";
 
 const router = new Router();
+
+function getPasswordResetPath(token: string) {
+  return `/password-reset?token=${encodeURIComponent(token)}`;
+}
+
+function getInvitePasswordSetupPath(token: string) {
+  const search = new URLSearchParams({
+    token,
+    ref: "invite-email",
+  });
+
+  return `/password-reset?${search.toString()}`;
+}
+
+async function withTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  timeoutMessage: string
+): Promise<T> {
+  let timeoutId: NodeJS.Timeout | undefined;
+
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
+  }
+}
 
 router.post(
   "users.list",
@@ -350,7 +390,124 @@ router.post(
   }
 );
 
+router.post(
+  "users.password.update",
+  auth(),
+  validate(T.UsersPasswordUpdateSchema),
+  transaction(),
+  async (ctx: APIContext<T.UsersPasswordUpdateReq>) => {
+    const { transaction } = ctx.state;
+    const actor = ctx.state.auth.user;
+    const { currentPassword, password } = ctx.input.body;
+    authorize(actor, "update", actor);
+
+    if (!env.LOCAL_AUTH_ENABLED || !actor.team.passwordSigninEnabled) {
+      throw ValidationError("Password sign-in is disabled");
+    }
+
+    if (actor.passwordDigest) {
+      if (!currentPassword) {
+        throw ValidationError("Current password is required");
+      }
+
+      const currentPasswordValid = await verifyPassword(
+        currentPassword,
+        actor.passwordDigest
+      );
+      if (!currentPasswordValid) {
+        throw ValidationError("Current password is incorrect");
+      }
+    }
+
+    actor.passwordDigest = await hashPassword(password);
+    actor.passwordUpdatedAt = new Date();
+    await actor.saveWithCtx(ctx, { transaction });
+
+    ctx.body = {
+      success: true,
+      data: presentUser(actor, {
+        includeDetails: true,
+      }),
+      policies: presentPolicies(actor, [actor]),
+    };
+  }
+);
+
 // Admin specific
+
+router.post(
+  "users.password.adminReset",
+  auth({ role: UserRole.Admin }),
+  validate(T.UsersPasswordAdminResetSchema),
+  async (ctx: APIContext<T.UsersPasswordAdminResetReq>) => {
+    const actor = ctx.state.auth.user;
+    const { id } = ctx.input.body;
+
+    const user = await User.findByPk(id, {
+      rejectOnEmpty: true,
+    });
+
+    authorize(actor, "adminResetPassword", user);
+
+    const token = await createRecoveryToken({
+      userId: user.id,
+      teamId: user.teamId,
+      type: UserRecoveryTokenType.PasswordAdminReset,
+      expiresInMinutes: 60,
+      createdById: actor.id,
+    });
+
+    const resetPath = getPasswordResetPath(token);
+    const resetUrl = `${actor.team.url}${resetPath}`;
+    let shouldReturnLink = !env.EMAIL_ENABLED || !user.email;
+
+    if (env.EMAIL_ENABLED && user.email) {
+      const schedulePromise = new PasswordResetEmail({
+        to: user.email,
+        teamUrl: actor.team.url,
+        token,
+        requestedByName: actor.name,
+      }).schedule();
+
+      if (schedulePromise) {
+        try {
+          await withTimeout(
+            schedulePromise,
+            2 * Second.ms,
+            "Scheduling password reset email timed out"
+          );
+          shouldReturnLink = false;
+        } catch (err) {
+          if (err instanceof Error) {
+            logger.error("Failed to schedule password reset email", err, {
+              actorId: actor.id,
+              userId: user.id,
+            });
+          } else {
+            logger.error(
+              "Failed to schedule password reset email",
+              new Error("Unknown schedule error"),
+              {
+                actorId: actor.id,
+                userId: user.id,
+              }
+            );
+          }
+          shouldReturnLink = true;
+        }
+      } else {
+        shouldReturnLink = true;
+      }
+    }
+
+    ctx.body = {
+      success: true,
+      data: {
+        resetLink: shouldReturnLink ? resetUrl : undefined,
+      },
+    };
+  }
+);
 
 /**
  * Promote a user to an admin.
@@ -576,6 +733,19 @@ router.post(
       throw ValidationError("This invite has been sent too many times");
     }
 
+    const invitePath = env.LOCAL_AUTH_ENABLED
+      ? getInvitePasswordSetupPath(
+          await createRecoveryToken({
+            userId: user.id,
+            teamId: user.teamId,
+            type: UserRecoveryTokenType.PasswordSetup,
+            expiresInMinutes: 60 * 24 * 7,
+            createdById: actor.id,
+            transaction,
+          })
+        )
+      : undefined;
+
     await new InviteEmail({
       to: user.email,
       name: user.name,
@@ -583,6 +753,7 @@ router.post(
       actorEmail: actor.email,
       teamName: actor.team.name,
       teamUrl: actor.team.url,
+      invitePath,
     }).schedule();
 
     user.incrementFlag(UserFlag.InviteSent);

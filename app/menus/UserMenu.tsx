@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { UserRole } from "@shared/types";
 import type User from "~/models/User";
+import ConfirmationDialog from "~/components/ConfirmationDialog";
 import { DropdownMenu } from "~/components/Menu/DropdownMenu";
 import { OverflowMenuButton } from "~/components/Menu/OverflowMenuButton";
 import {
@@ -80,6 +81,39 @@ function UserMenu({ user }: Props) {
     await users.activate(user);
   }, [users, user]);
 
+  const handleAdminResetPassword = React.useCallback(() => {
+    dialogs.openModal({
+      title: t("Reset password"),
+      content: (
+        <ConfirmationDialog
+          onSubmit={async () => {
+            const resetLink = await users.adminResetPassword(user);
+            toast.success(t("Password reset initiated"));
+
+            if (resetLink) {
+              toast.info(
+                t(
+                  "SMTP is unavailable. Share this reset link securely with the user: {{ resetLink }}",
+                  { resetLink }
+                )
+              );
+            }
+            dialogs.closeAllModals();
+          }}
+          submitText={t("Reset password")}
+          savingText={`${t("Saving")}…`}
+        >
+          {t(
+            "Generate a one-time password reset link for {{ userName }}. This will let them set a new password.",
+            {
+              userName: user.name,
+            }
+          )}
+        </ConfirmationDialog>
+      ),
+    });
+  }, [dialogs, t, users, user]);
+
   const changeRoleActions = React.useMemo(
     () =>
       [UserRole.Admin, UserRole.Member, UserRole.Viewer].map((role) =>
@@ -114,6 +148,12 @@ function UserMenu({ user }: Props) {
         visible: can.resendInvite,
         perform: handleResendInvite,
       }),
+      createAction({
+        name: `${t("Reset password")}…`,
+        section: UserSection,
+        visible: can.adminResetPassword,
+        perform: handleAdminResetPassword,
+      }),
       ActionSeparator,
       createAction({
         name: `${t("Revoke invite")}…`,
@@ -144,6 +184,7 @@ function UserMenu({ user }: Props) {
       can.promote,
       can.update,
       can.resendInvite,
+      can.adminResetPassword,
       user.id,
       user.isInvited,
       user.isSuspended,
@@ -151,6 +192,7 @@ function UserMenu({ user }: Props) {
       handleChangeName,
       handleChangeEmail,
       handleResendInvite,
+      handleAdminResetPassword,
       handleRevoke,
       handleActivate,
       handleSuspend,

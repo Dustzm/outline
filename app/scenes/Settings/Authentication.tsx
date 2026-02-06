@@ -54,6 +54,18 @@ function Authentication() {
     [team, t]
   );
 
+  const handlePasswordSigninChange = React.useCallback(
+    async (checked: boolean) => {
+      try {
+        await team.save({ passwordSigninEnabled: checked });
+        toast.success(t("Settings saved"));
+      } catch (err) {
+        toast.error(err.message);
+      }
+    },
+    [team, t]
+  );
+
   const handleToggleProvider = React.useCallback(
     async (provider: AuthenticationProvider, isEnabled: boolean) => {
       try {
@@ -187,6 +199,29 @@ function Authentication() {
           checked={team.guestSignin}
           onChange={handleGuestSigninChange}
           disabled={!env.EMAIL_ENABLED}
+        />
+      </SettingRow>
+
+      <SettingRow
+        label={
+          <Flex gap={8} align="center">
+            <PadlockIcon /> {t("Password")}
+          </Flex>
+        }
+        name="passwordSigninEnabled"
+        description={
+          env.LOCAL_AUTH_ENABLED
+            ? t("Allow members to sign-in using email and password")
+            : t(
+                "Enable LOCAL_AUTH_ENABLED on the server to allow password sign-in"
+              )
+        }
+      >
+        <Switch
+          id="passwordSigninEnabled"
+          checked={team.passwordSigninEnabled}
+          onChange={handlePasswordSigninChange}
+          disabled={!env.LOCAL_AUTH_ENABLED}
         />
       </SettingRow>
 

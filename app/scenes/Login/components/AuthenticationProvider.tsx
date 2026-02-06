@@ -1,7 +1,8 @@
 import { startAuthentication } from "@simplewebauthn/browser";
-import { EmailIcon } from "outline-icons";
+import { EmailIcon, PadlockIcon } from "outline-icons";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import styled from "styled-components";
 import { Client } from "@shared/types";
@@ -25,6 +26,21 @@ type Props = React.ComponentProps<typeof ButtonLarge> & {
 };
 
 type AuthState = "initial" | "email" | "code";
+type HiddenInputPrimitive = string | number | boolean | null | undefined;
+type HiddenInputValue =
+  | HiddenInputPrimitive
+  | HiddenInputObject
+  | HiddenInputValue[];
+
+interface HiddenInputObject {
+  [key: string]: HiddenInputValue;
+}
+
+function isHiddenInputObject(
+  value: HiddenInputValue
+): value is HiddenInputObject {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
 
 function AuthenticationProvider(props: Props) {
   const { t } = useTranslation();
@@ -89,18 +105,19 @@ function AuthenticationProvider(props: Props) {
 
         // Populate hidden form fields with authentication data
         if (formRef.current) {
-          const createInputs = (obj: any, prefix = "") => {
+          const createInputs = (obj: HiddenInputObject, prefix = "") => {
             Object.entries(obj).forEach(([key, value]) => {
               const fieldName = prefix ? `${prefix}[${key}]` : key;
 
-              if (value && typeof value === "object" && !Array.isArray(value)) {
+              if (isHiddenInputObject(value)) {
                 createInputs(value, fieldName);
               } else {
                 // Create hidden input for primitive values
                 const input = document.createElement("input");
                 input.type = "hidden";
                 input.name = fieldName;
-                input.value = String(value);
+                input.value =
+                  value === undefined || value === null ? "" : String(value);
                 formRef.current?.appendChild(input);
               }
             });
@@ -175,7 +192,6 @@ function AuthenticationProvider(props: Props) {
                 disabled={isSubmitting}
                 autoFocus
                 required
-                short
               />
               <ButtonLarge type="submit" disabled={isSubmitting} {...rest}>
                 {t("Sign In")} →
@@ -187,6 +203,43 @@ function AuthenticationProvider(props: Props) {
             </ButtonLarge>
           )}
         </Form>
+      </Wrapper>
+    );
+  }
+
+  if (id === "password") {
+    if (isCreate) {
+      return null;
+    }
+
+    return (
+      <Wrapper>
+        <PasswordForm method="POST" action="/auth/password">
+          <input
+            type="hidden"
+            name={CSRF.fieldName}
+            value={getCookie(CSRF.cookieName) ?? ""}
+          />
+          <input type="hidden" name="client" value={clientType} />
+          <InputLarge
+            type="email"
+            name="email"
+            placeholder="me@domain.com"
+            required
+          />
+          <InputLarge
+            type="password"
+            name="password"
+            placeholder={t("Password")}
+            required
+          />
+          <ButtonLarge type="submit" icon={<PadlockIcon />} fullwidth {...rest}>
+            {t("Sign in with Password")}
+          </ButtonLarge>
+        </PasswordForm>
+        <ForgotPasswordLink to="/password-reset">
+          {t("Forgot password?")}
+        </ForgotPasswordLink>
       </Wrapper>
     );
   }
@@ -213,6 +266,26 @@ const Form = styled.form`
   width: 100%;
   display: flex;
   justify-content: space-between;
+`;
+
+const PasswordForm = styled.form`
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  ${InputLarge} {
+    margin-right: 0;
+  }
+`;
+
+const ForgotPasswordLink = styled(Link)`
+  color: ${(props) => props.theme.textSecondary};
+  display: inline-block;
+  width: 100%;
+  margin-top: 10px;
+  font-size: 14px;
+  text-align: left;
 `;
 
 export default AuthenticationProvider;

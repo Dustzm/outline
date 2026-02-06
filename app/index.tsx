@@ -24,13 +24,19 @@ import Routes from "./routes";
 import Logger from "./utils/Logger";
 import { PluginManager } from "./utils/PluginManager";
 import history from "./utils/history";
+import { detectLanguage } from "./utils/language";
 import { initSentry } from "./utils/sentry";
 import { ActionContextProvider } from "./hooks/useActionContext";
 
 // Load plugins as soon as possible
 void PluginManager.loadPlugins();
 
-initI18n(env.DEFAULT_LANGUAGE);
+const initialLanguage =
+  env.DEFAULT_LANGUAGE && env.DEFAULT_LANGUAGE !== "en_US"
+    ? env.DEFAULT_LANGUAGE
+    : detectLanguage(env.DEFAULT_LANGUAGE);
+
+initI18n(initialLanguage);
 const element = window.document.getElementById("root");
 
 if (env.SENTRY_DSN) {

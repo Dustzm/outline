@@ -1,10 +1,13 @@
 import { styleText } from "node:util";
 import isEmpty from "lodash/isEmpty";
+import { UserRole } from "@shared/types";
 import env from "@server/env";
 import Logger from "@server/logging/Logger";
 import AuthenticationProvider from "@server/models/AuthenticationProvider";
 import Team from "@server/models/Team";
+import User from "@server/models/User";
 import { migrations } from "@server/storage/database";
+import { hashPassword } from "@server/utils/password";
 import { getArg } from "./args";
 import { MutexLock } from "./MutexLock";
 import { Minute } from "@shared/utils/time";
@@ -31,6 +34,7 @@ export async function checkPendingMigrations() {
         await migrations.up();
       }
     }
+    await bootstrapLocalAdmin();
     await checkDataMigrations();
   } catch (err) {
     if (err.message.includes("ECONNREFUSED")) {
@@ -48,6 +52,92 @@ export async function checkPendingMigrations() {
     if (lock) {
       await MutexLock.release(lock);
     }
+  }
+}
+
+/**
+ * Bootstraps or updates the configured local admin account for self-hosted installs.
+ *
+ * @returns resolves once local admin bootstrap has completed.
+ */
+export async function bootstrapLocalAdmin() {
+  if (env.isCloudHosted || !env.LOCAL_AUTH_ENABLED) {
+    return;
+  }
+
+  const email = env.SYSTEM_ADMIN_EMAIL?.trim().toLowerCase();
+  const password = env.SYSTEM_ADMIN_PASSWORD;
+
+  if (!email || !password) {
+    Logger.info(
+      "lifecycle",
+      "Local auth is enabled but SYSTEM_ADMIN_EMAIL or SYSTEM_ADMIN_PASSWORD is missing, skipping admin bootstrap."
+    );
+    return;
+  }
+
+  let user = await User.scope("withTeam").findOne({
+    where: {
+      email,
+    },
+  });
+
+  let team = user?.team;
+  if (!team) {
+    team = await Team.findOne({
+      order: [["createdAt", "DESC"]],
+    });
+  }
+
+  if (!team) {
+    Logger.warn(
+      "lifecycle",
+      "Local auth admin bootstrap skipped because no workspace exists yet."
+    );
+    return;
+  }
+
+  const shouldResetPassword =
+    env.SYSTEM_ADMIN_FORCE_PASSWORD_RESET || !user?.passwordDigest;
+
+  if (!user) {
+    const fallbackName = email.split("@")[0];
+    user = await User.create({
+      teamId: team.id,
+      email,
+      name: env.SYSTEM_ADMIN_NAME?.trim() || fallbackName,
+      role: UserRole.Admin,
+    });
+    Logger.info(
+      "lifecycle",
+      `Created local admin user for ${email} in workspace ${team.id}`
+    );
+  }
+
+  if (!team.passwordSigninEnabled) {
+    team.passwordSigninEnabled = true;
+    await team.save({
+      hooks: false,
+    });
+  }
+
+  let shouldSaveUser = false;
+
+  if (user.role !== UserRole.Admin) {
+    user.role = UserRole.Admin;
+    shouldSaveUser = true;
+  }
+
+  if (shouldResetPassword) {
+    user.passwordDigest = await hashPassword(password);
+    user.passwordUpdatedAt = new Date();
+    shouldSaveUser = true;
+  }
+
+  if (shouldSaveUser) {
+    await user.save({
+      hooks: false,
+    });
   }
 }
 

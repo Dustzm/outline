@@ -184,6 +184,15 @@ class User extends ParanoidModel<
   @SkipChangeset
   lastSigninEmailSentAt: Date | null;
 
+  @AllowNull
+  @Column(DataType.STRING)
+  passwordDigest: string | null;
+
+  @IsDate
+  @Column
+  @SkipChangeset
+  passwordUpdatedAt: Date | null;
+
   @IsDate
   @Column
   suspendedAt: Date | null;
@@ -264,6 +273,13 @@ class User extends ParanoidModel<
    */
   get isInvited() {
     return !this.lastActiveAt;
+  }
+
+  /**
+   * Whether the user has local password authentication enabled.
+   */
+  get hasPassword() {
+    return !!this.passwordDigest;
   }
 
   /**

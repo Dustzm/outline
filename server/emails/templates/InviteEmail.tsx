@@ -17,6 +17,7 @@ type Props = EmailProps & {
   actorEmail: string | null;
   teamName: string;
   teamUrl: string;
+  invitePath?: string;
 };
 
 /**
@@ -49,7 +50,12 @@ export default class InviteEmail extends BaseEmail<Props, void> {
     actorName,
     actorEmail,
     teamUrl,
+    invitePath,
   }: Props): string {
+    const inviteLink = invitePath
+      ? `${teamUrl}${invitePath}`
+      : `${teamUrl}?ref=invite-email`;
+
     return `
 Join ${teamName} on ${env.APP_NAME}
 
@@ -57,12 +63,20 @@ ${actorName} ${actorEmail ? `(${actorEmail})` : ""} has invited you to join ${
       env.APP_NAME
     }, a place for your team to build and share knowledge.
 
-Join now: ${teamUrl}
+Join now: ${inviteLink}
 `;
   }
 
-  protected render({ teamName, actorName, actorEmail, teamUrl }: Props) {
-    const inviteLink = `${teamUrl}?ref=invite-email`;
+  protected render({
+    teamName,
+    actorName,
+    actorEmail,
+    teamUrl,
+    invitePath,
+  }: Props) {
+    const inviteLink = invitePath
+      ? `${teamUrl}${invitePath}`
+      : `${teamUrl}?ref=invite-email`;
 
     return (
       <EmailTemplate previewText={this.preview()}>

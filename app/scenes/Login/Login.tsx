@@ -201,9 +201,12 @@ function Login({ children, onBack }: Props) {
 
   const firstRun =
     config.providers.length === 0 && !isCloudHosted && !config.name;
-  const hasMultipleProviders = config.providers.length > 1;
+  const visibleProviders = config.providers.filter(
+    (provider) => provider.id !== "passkeys"
+  );
+  const hasMultipleProviders = visibleProviders.length > 1;
   const defaultProvider = find(
-    config.providers,
+    visibleProviders,
     (provider) => provider.id === auth.lastSignedIn && !isCreate
   );
   const clientType = Desktop.isElectron() ? Client.Desktop : Client.Web;
@@ -221,7 +224,7 @@ function Login({ children, onBack }: Props) {
     return (
       <Background>
         <BackButton onBack={onBack} config={config} />
-        <Centered>
+        <Centered maxWidth={420}>
           <PageTitle title={t("Check your email")} />
           <CheckEmailIcon size={38} />
           <Heading centered>{t("Check your email")}</Heading>
@@ -272,13 +275,13 @@ function Login({ children, onBack }: Props) {
 
   // If there is only one provider and it's OIDC, redirect immediately.
   if (
-    config.providers.length === 1 &&
-    config.providers[0].id === "oidc" &&
+    visibleProviders.length === 1 &&
+    visibleProviders[0].id === "oidc" &&
     !env.OIDC_DISABLE_REDIRECT &&
     !query.get("notice") &&
     !query.get("logout")
   ) {
-    window.location.href = getRedirectUrl(config.providers[0].authUrl);
+    window.location.href = getRedirectUrl(visibleProviders[0].authUrl);
     return null;
   }
 
@@ -287,7 +290,7 @@ function Login({ children, onBack }: Props) {
       <BackButton onBack={onBack} config={config} />
       <ChangeLanguage locale={detectLanguage()} />
 
-      <Centered gap={12}>
+      <Centered gap={12} maxWidth={420}>
         <PageTitle
           title={config.name ? `${config.name} – ${t("Login")}` : t("Login")}
         />
@@ -340,7 +343,7 @@ function Login({ children, onBack }: Props) {
             )}
           </React.Fragment>
         )}
-        {config.providers.map((provider) => {
+        {visibleProviders.map((provider) => {
           if (defaultProvider && provider.id === defaultProvider.id) {
             return null;
           }

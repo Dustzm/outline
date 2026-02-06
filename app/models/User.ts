@@ -49,6 +49,10 @@ class User extends ParanoidModel implements Searchable {
 
   @Field
   @observable
+  hasPassword: boolean;
+
+  @Field
+  @observable
   timezone?: string;
 
   @observable

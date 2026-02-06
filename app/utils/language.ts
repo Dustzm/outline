@@ -1,4 +1,5 @@
 import type { i18n } from "i18next";
+import { languages } from "@shared/i18n";
 import type { locales } from "@shared/utils/date";
 import { unicodeCLDRtoBCP47 } from "@shared/utils/date";
 import Desktop from "./Desktop";
@@ -22,12 +23,28 @@ export function formatNumber(number: number, locale: string) {
 /**
  * Detects the user's language based on the browser's language settings.
  *
+ * @param fallbackLocale The fallback locale in CLDR format (en_US)
  * @returns The user's language in CLDR format (en_US)
  */
-export function detectLanguage() {
-  const [ln, r] = navigator.language.split("-");
-  const region = (r || ln).toUpperCase();
-  return `${ln}_${region}` as keyof typeof locales;
+export function detectLanguage(
+  fallbackLocale = "en_US"
+): keyof typeof locales {
+  const fallback = toSupportedLocale(fallbackLocale) ?? "en_US";
+
+  if (typeof navigator === "undefined") {
+    return fallback as keyof typeof locales;
+  }
+
+  const localeCandidates = [...(navigator.languages ?? []), navigator.language];
+
+  for (const candidate of localeCandidates) {
+    const locale = resolveBrowserLocale(candidate);
+    if (locale) {
+      return locale as keyof typeof locales;
+    }
+  }
+
+  return fallback as keyof typeof locales;
 }
 
 /**
@@ -49,6 +66,46 @@ export async function changeLanguage(
     await instance.changeLanguage(localeBCP);
     await Desktop.bridge?.setSpellCheckerLanguages(["en-US", localeBCP]);
   }
+}
+
+function toSupportedLocale(locale: string) {
+  const normalized = locale.replace("-", "_");
+  return languages.includes(normalized as (typeof languages)[number])
+    ? normalized
+    : undefined;
+}
+
+function resolveBrowserLocale(rawLocale: string) {
+  if (!rawLocale) {
+    return undefined;
+  }
+
+  const parts = rawLocale.split(/[-_]/).filter(Boolean);
+
+  if (parts.length === 0) {
+    return undefined;
+  }
+
+  const language = parts[0].toLowerCase();
+  const script = parts.find((part) => part.length === 4)?.toLowerCase();
+  const region = parts.find((part) => part.length === 2)?.toUpperCase();
+
+  if (region) {
+    const byRegion = toSupportedLocale(`${language}_${region}`);
+    if (byRegion) {
+      return byRegion;
+    }
+  }
+
+  if (language === "zh") {
+    if (script === "hant" || region === "TW" || region === "HK" || region === "MO") {
+      return "zh_TW";
+    }
+
+    return "zh_CN";
+  }
+
+  return languages.find((locale) => locale.startsWith(`${language}_`));
 }
 
 /**

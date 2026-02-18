@@ -1519,5 +1519,19 @@
   "Double click to edit": "双击以编辑",
   "Open": "打开",
   "Loading": "加载中",
-  "Error loading data": "加载数据时出错"
+  "Error loading data": "加载数据时出错",
+  "Clear": "清空",
+  "Delete column": "删除列",
+  "Delete row": "删除行",
+  "Double-click a cell to edit. Changes sync in real time.": "双击单元格开始编辑，修改会实时同步。",
+  "Insert column left": "向左插入列",
+  "Insert column right": "向右插入列",
+  "Insert row above": "向上插入行",
+  "Insert row below": "向下插入行",
+  "New nested table": "新建子表格",
+  "New table": "新建表格",
+  "New table in <em>{{ collectionName }}</em>": "在 <em>{{ collectionName }}</em> 中新建表格",
+  "Paste": "粘贴",
+  "Read only table": "只读表格",
+  "Table options": "表格选项"
 }

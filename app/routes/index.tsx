@@ -34,11 +34,17 @@ export default function Routes() {
         <Switch>
           <Route exact path="/" component={Shared} />
           <Route exact path={`/doc/${documentSlug}`} component={Shared} />
+          <Route exact path={`/table/${documentSlug}`} component={Shared} />
           <Redirect exact from="/s/:shareId" to="/" />
           <Redirect
             exact
             from={`/s/:shareId/doc/${documentSlug}`}
             to={`/doc/${documentSlug}`}
+          />
+          <Redirect
+            exact
+            from={`/s/:shareId/table/${documentSlug}`}
+            to={`/table/${documentSlug}`}
           />
         </Switch>
       ) : (
@@ -58,9 +64,19 @@ export default function Routes() {
             from={`/share/:shareId/doc/${documentSlug}`}
             to={`/s/:shareId/doc/${documentSlug}`}
           />
+          <Redirect
+            exact
+            from={`/share/:shareId/table/${documentSlug}`}
+            to={`/s/:shareId/table/${documentSlug}`}
+          />
           <Route
             exact
             path={`/s/:shareId/doc/${documentSlug}`}
+            component={Shared}
+          />
+          <Route
+            exact
+            path={`/s/:shareId/table/${documentSlug}`}
             component={Shared}
           />
 

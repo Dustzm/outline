@@ -7,9 +7,11 @@ import type {
   JSONObject,
   NavigationNode,
   ProsemirrorData,
+  TableSnapshot,
 } from "@shared/types";
 import {
   type ExportContentType,
+  DocumentKind,
   FileOperationFormat,
   NavigationNodeType,
   NotificationEventType,
@@ -65,6 +67,9 @@ export default class Document extends ArchivableModel implements Searchable {
 
   @observable.shallow
   data: ProsemirrorData;
+
+  @observable.ref
+  tableData?: TableSnapshot;
 
   /**
    * The original data source of the document, if imported.
@@ -155,6 +160,9 @@ export default class Document extends ArchivableModel implements Searchable {
    */
   @observable
   template: boolean;
+
+  @observable
+  kind: DocumentKind = DocumentKind.Doc;
 
   /**
    * Whether the document layout is displayed full page width.
@@ -281,7 +289,11 @@ export default class Document extends ArchivableModel implements Searchable {
   @computed
   get path(): string {
     const prefix =
-      this.template && !this.isDeleted ? settingsPath("templates") : "/doc";
+      this.template && !this.isDeleted
+        ? settingsPath("templates")
+        : this.kind === DocumentKind.Table
+          ? "/table"
+          : "/doc";
 
     if (!this.title) {
       return `${prefix}/untitled-${this.urlId}`;
@@ -293,7 +305,11 @@ export default class Document extends ArchivableModel implements Searchable {
 
   @computed
   get noun(): string {
-    return this.template ? t("template") : t("document");
+    if (this.template) {
+      return t("template");
+    }
+
+    return this.kind === DocumentKind.Table ? t("table") : t("document");
   }
 
   @computed
@@ -674,6 +690,7 @@ export default class Document extends ArchivableModel implements Searchable {
       title: this.title,
       color: this.color ?? undefined,
       icon: this.icon ?? undefined,
+      kind: this.kind,
       children: this.childDocuments.map((doc) => doc.asNavigationNode),
       url: this.url,
       isDraft: this.isDraft,

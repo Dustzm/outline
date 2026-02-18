@@ -69,7 +69,9 @@ export function isDocumentUrl(url: string) {
     const parsed = new URL(url, env.URL);
     return (
       isInternalUrl(url) &&
-      (parsed.pathname.startsWith("/doc/") || parsed.pathname.startsWith("/d/"))
+      (parsed.pathname.startsWith("/doc/") ||
+        parsed.pathname.startsWith("/table/") ||
+        parsed.pathname.startsWith("/d/"))
     );
   } catch (_err) {
     return false;

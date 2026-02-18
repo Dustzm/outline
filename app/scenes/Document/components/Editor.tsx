@@ -28,6 +28,7 @@ import {
   documentHistoryPath,
   documentPath,
   matchDocumentHistory,
+  matchTableHistory,
 } from "~/utils/routeHelpers";
 import { decodeURIComponentSafe } from "~/utils/urls";
 import MultiplayerEditor from "./AsyncMultiplayerEditor";
@@ -221,7 +222,8 @@ function DocumentEditor(props: Props, ref: React.RefObject<any>) {
               ? undefined
               : {
                   pathname:
-                    match.path === matchDocumentHistory
+                    match.path === matchDocumentHistory ||
+                    match.path === matchTableHistory
                       ? documentPath(document)
                       : documentHistoryPath(document),
                   state: { sidebarContext },

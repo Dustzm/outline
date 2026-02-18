@@ -1,6 +1,7 @@
-import { NewDocumentIcon, ShapesIcon } from "outline-icons";
+import { NewDocumentIcon, ShapesIcon, TableIcon } from "outline-icons";
 import { useEffect, useMemo } from "react";
 import Icon from "@shared/components/Icon";
+import { DocumentKind, TeamPreference } from "@shared/types";
 import { createActionWithChildren, createInternalLinkAction } from "~/actions";
 import {
   ActiveCollectionSection,
@@ -8,7 +9,7 @@ import {
   TeamSection,
 } from "~/actions/sections";
 import useStores from "~/hooks/useStores";
-import { newDocumentPath } from "~/utils/routeHelpers";
+import { newDocumentPath, newTablePath } from "~/utils/routeHelpers";
 
 const useTemplatesAction = () => {
   const { documents } = useStores();
@@ -32,11 +33,20 @@ const useTemplatesAction = () => {
               initial={template.initial}
               color={template.color ?? undefined}
             />
+          ) : template.kind === DocumentKind.Table ? (
+            <TableIcon />
           ) : (
             <NewDocumentIcon />
           ),
           keywords: "create",
           visible: ({ currentTeamId, activeCollectionId, stores }) => {
+            if (
+              template.kind === DocumentKind.Table &&
+              !stores.auth.team?.getPreference(TeamPreference.TableBeta)
+            ) {
+              return false;
+            }
+
             if (activeCollectionId) {
               return (
                 stores.policies.abilities(activeCollectionId).createDocument &&
@@ -51,12 +61,14 @@ const useTemplatesAction = () => {
             );
           },
           to: ({ activeCollectionId, sidebarContext }) => {
-            const [pathname, search] = newDocumentPath(
-              template.collectionId ?? activeCollectionId,
-              {
-                templateId: template.id,
-              }
-            ).split("?");
+            const [pathname, search] =
+              template.kind === DocumentKind.Table
+                ? newTablePath(template.collectionId ?? activeCollectionId, {
+                    templateId: template.id,
+                  }).split("?")
+                : newDocumentPath(template.collectionId ?? activeCollectionId, {
+                    templateId: template.id,
+                  }).split("?");
 
             return {
               pathname,

@@ -1,6 +1,8 @@
+import { DocumentKind } from "@shared/types";
 import { Hour } from "@shared/utils/time";
 import { traceFunction } from "@server/logging/tracing";
 import type { Document } from "@server/models";
+import TableDocument from "@server/models/TableDocument";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import type { APIContext } from "@server/types";
 import presentUser from "./user";
@@ -48,11 +50,19 @@ async function presentDocument(
     !asData || options?.includeText
       ? await DocumentHelper.toMarkdown(data, { includeTitle: false })
       : undefined;
+  const tableDocument =
+    document.kind === DocumentKind.Table
+      ? await TableDocument.findByPk(document.id, {
+          attributes: ["snapshot"],
+          rejectOnEmpty: false,
+        })
+      : undefined;
 
   const res: Record<string, unknown> = {
     id: document.id,
     url: document.path,
     urlId: document.urlId,
+    kind: document.kind,
     title: document.title,
     data: asData || options?.includeData ? data : undefined,
     text,
@@ -73,6 +83,7 @@ async function presentDocument(
     collaboratorIds: [],
     revision: document.revisionCount,
     fullWidth: document.fullWidth,
+    tableData: tableDocument?.snapshot,
     collectionId: undefined,
     parentDocumentId: undefined,
     lastViewedAt: undefined,

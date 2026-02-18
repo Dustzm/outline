@@ -55,6 +55,7 @@ export { default as Star } from "./Star";
 export { default as Team } from "./Team";
 
 export { default as TeamDomain } from "./TeamDomain";
+export { default as TableDocument } from "./TableDocument";
 
 export { default as User } from "./User";
 

@@ -1,3 +1,9 @@
+import { DocumentKind } from "@shared/types";
+import {
+  createTableCellKey,
+  createTableSnapshot,
+} from "@shared/collaboration/table";
+import { TableDocument } from "@server/models";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import {
   buildUser,
@@ -120,6 +126,43 @@ describe("documentCreator", () => {
       expect(document.icon).toBe("📄");
       expect(document.color).toBe("#FF0000");
       expect(document.fullWidth).toBe(true);
+    });
+
+    it("should create document with table kind", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+
+      const document = await withAPIContext(user, (ctx) =>
+        documentCreator(ctx, {
+          title: "Table Document",
+          text: "table content",
+          kind: DocumentKind.Table,
+          collectionId: collection.id,
+        })
+      );
+
+      expect(document.kind).toBe(DocumentKind.Table);
+    });
+
+    it("should default to doc kind", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+
+      const document = await withAPIContext(user, (ctx) =>
+        documentCreator(ctx, {
+          title: "Default Kind Document",
+          text: "content",
+          collectionId: collection.id,
+        })
+      );
+
+      expect(document.kind).toBe(DocumentKind.Doc);
     });
 
     it("should create document as draft when publish is false", async () => {
@@ -286,6 +329,54 @@ describe("documentCreator", () => {
 
       expect(document.template).toBe(true);
       expect(document.templateId).toBe(templateDocument.id);
+    });
+
+    it("should copy table snapshot when creating from table template", async () => {
+      const user = await buildUser();
+      const collection = await buildCollection({
+        userId: user.id,
+        teamId: user.teamId,
+      });
+
+      const templateDocument = await buildDocument({
+        title: "Table Template",
+        userId: user.id,
+        teamId: user.teamId,
+        collectionId: collection.id,
+        kind: DocumentKind.Table,
+      });
+
+      const snapshot = createTableSnapshot({
+        rows: 2,
+        columns: 2,
+      });
+      const firstRow = snapshot.rows[0];
+      const firstColumn = snapshot.columns[0];
+      snapshot.cells[createTableCellKey(firstRow.id, firstColumn.id)] = {
+        value: "template value",
+        type: "text",
+      };
+
+      await TableDocument.upsert({
+        documentId: templateDocument.id,
+        schemaVersion: snapshot.schemaVersion,
+        snapshot,
+        state: null,
+      });
+
+      const document = await withAPIContext(user, (ctx) =>
+        documentCreator(ctx, {
+          templateDocument,
+          collectionId: collection.id,
+          kind: DocumentKind.Table,
+        })
+      );
+      const tableDocument = await TableDocument.findByPk(document.id, {
+        rejectOnEmpty: true,
+      });
+
+      expect(document.kind).toBe(DocumentKind.Table);
+      expect(tableDocument.snapshot).toEqual(snapshot);
     });
   });
 

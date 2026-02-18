@@ -50,7 +50,12 @@ router.use(["/images/*", "/email/*", "/fonts/*"], async (ctx, next) => {
 });
 
 router.use(
-  ["/share/:shareId", "/share/:shareId/doc/:documentSlug", "/share/:shareId/*"],
+  [
+    "/share/:shareId",
+    "/share/:shareId/doc/:documentSlug",
+    "/share/:shareId/table/:documentSlug",
+    "/share/:shareId/*",
+  ],
   (ctx) => {
     ctx.redirect(ctx.path.replace(/^\/share/, "/s"));
     ctx.status = 301;
@@ -122,6 +127,7 @@ router.get("/opensearch.xml", (ctx) => {
 
 router.get("/s/:shareId", shareDomains(), renderShare);
 router.get("/s/:shareId/doc/:documentSlug", shareDomains(), renderShare);
+router.get("/s/:shareId/table/:documentSlug", shareDomains(), renderShare);
 router.get("/s/:shareId/*", shareDomains(), renderShare);
 
 router.get("/embeds/gitlab", renderEmbed);
@@ -132,6 +138,13 @@ router.get("/embeds/pinterest", renderEmbed);
 router.use(shareDomains());
 
 router.get("/doc/:documentSlug", async (ctx, next) => {
+  if (ctx.state?.rootShare) {
+    return renderShare(ctx, next);
+  }
+  return next();
+});
+
+router.get("/table/:documentSlug", async (ctx, next) => {
   if (ctx.state?.rootShare) {
     return renderShare(ctx, next);
   }
@@ -150,7 +163,7 @@ router.get("/sitemap.xml", async (ctx) => {
 router.get("*", async (ctx, next) => {
   if (ctx.state?.rootShare) {
     // Only allow root path for root share domains, return 404 for other paths.
-    // Valid paths like /doc/:documentSlug and /sitemap.xml are handled above.
+    // Valid paths like /doc/:documentSlug, /table/:documentSlug, and /sitemap.xml are handled above.
     if (ctx.path !== "/") {
       ctx.status = 404;
       return;

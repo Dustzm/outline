@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useHistory, useLocation, useRouteMatch } from "react-router-dom";
 import { toast } from "sonner";
-import { UserPreference } from "@shared/types";
+import { DocumentKind, UserPreference } from "@shared/types";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import CenteredContent from "~/components/CenteredContent";
 import Flex from "~/components/Flex";
@@ -16,9 +16,10 @@ import { documentEditPath, documentPath } from "~/utils/routeHelpers";
 type Props = {
   // If true, the document will be created as a template.
   template?: boolean;
+  kind?: DocumentKind;
 };
 
-function DocumentNew({ template }: Props) {
+function DocumentNew({ template, kind = DocumentKind.Doc }: Props) {
   const history = useHistory();
   const location = useLocation();
   const query = useQuery();
@@ -50,6 +51,7 @@ function DocumentNew({ template }: Props) {
               user.getPreference(UserPreference.FullWidthDocuments),
             templateId: query.get("templateId") ?? undefined,
             template,
+            kind,
             title: query.get("title") ?? "",
             data: ProsemirrorHelper.getEmptyDocument(),
           },

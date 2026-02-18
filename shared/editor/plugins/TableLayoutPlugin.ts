@@ -104,16 +104,17 @@ export class TableLayoutPlugin extends Plugin {
     }
 
     // Remove colwidth attribute from each cell in the last column
+    let fixed = false;
     cellPositions.forEach((cellPos) => {
       const cell = newState.doc.nodeAt(cellPos);
       if (cell && cell.attrs.colwidth) {
         const newAttrs = { ...cell.attrs };
         delete newAttrs.colwidth;
-
+        fixed = true;
         tr = tr!.setNodeMarkup(cellPos, undefined, newAttrs);
       }
     });
 
-    return tr;
+    return fixed ? tr : undefined;
   }
 }

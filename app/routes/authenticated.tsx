@@ -2,6 +2,7 @@ import { observer } from "mobx-react";
 import { Suspense } from "react";
 import type { RouteComponentProps } from "react-router-dom";
 import { Switch, Redirect } from "react-router-dom";
+import { DocumentKind } from "@shared/types";
 import DocumentNew from "~/scenes/DocumentNew";
 import Error404 from "~/scenes/Errors/Error404";
 import AuthenticatedLayout from "~/components/AuthenticatedLayout";
@@ -29,6 +30,7 @@ const SettingsRoutes = lazy(() => import("./settings"));
 const Archive = lazy(() => import("~/scenes/Archive"));
 const Collection = lazy(() => import("~/scenes/Collection"));
 const Document = lazy(() => import("~/scenes/Document"));
+const Table = lazy(() => import("~/scenes/Table"));
 const Drafts = lazy(() => import("~/scenes/Drafts"));
 const Home = lazy(() => import("~/scenes/Home"));
 const Search = lazy(() => import("~/scenes/Search"));
@@ -46,6 +48,10 @@ const RedirectDocument = ({
         : homePath()
     }
   />
+);
+
+const TableNew = (props: RouteComponentProps) => (
+  <DocumentNew {...props} kind={DocumentKind.Table} />
 );
 
 /**
@@ -97,6 +103,7 @@ function AuthenticatedRoutes() {
               component={Collection}
             />
             <Route exact path="/doc/new" component={DocumentNew} />
+            <Route exact path="/table/new" component={TableNew} />
             <Route
               exact
               path={`/d/${documentSlug}`}
@@ -114,6 +121,17 @@ function AuthenticatedRoutes() {
               component={Document}
             />
             <Route path={`/doc/${documentSlug}`} component={Document} />
+            <Route
+              exact
+              path={`/table/${documentSlug}/history/:revisionId?`}
+              component={Table}
+            />
+            <Route
+              exact
+              path={`/table/${documentSlug}/edit`}
+              component={Table}
+            />
+            <Route path={`/table/${documentSlug}`} component={Table} />
             <Route exact path={`${searchPath()}/:query?`} component={Search} />
             {env.isDevelopment && (
               <Route exact path={debugPath()} component={Debug} />

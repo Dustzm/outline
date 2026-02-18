@@ -1,3 +1,4 @@
+import { DocumentKind } from "@shared/types";
 import { buildShare, buildDocument } from "@server/test/factories";
 import { getTestServer } from "@server/test/support";
 
@@ -53,6 +54,20 @@ describe("/s/:id", () => {
       teamId: document.teamId,
     });
     const res = await server.get(`/s/${share.id}/doc/${document.urlId}`);
+    const body = await res.text();
+    expect(res.status).toEqual(200);
+    expect(body).toContain(`<title>${document.title}</title>`);
+  });
+
+  it("should return document title in html when loading published share with nested table route", async () => {
+    const document = await buildDocument({
+      kind: DocumentKind.Table,
+    });
+    const share = await buildShare({
+      documentId: document.id,
+      teamId: document.teamId,
+    });
+    const res = await server.get(`/s/${share.id}/table/${document.urlId}`);
     const body = await res.text();
     expect(res.status).toEqual(200);
     expect(body).toContain(`<title>${document.title}</title>`);

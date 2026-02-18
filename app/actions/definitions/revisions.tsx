@@ -11,6 +11,7 @@ import history from "~/utils/history";
 import {
   documentHistoryPath,
   matchDocumentHistory,
+  matchTableHistory,
   urlify,
 } from "~/utils/routeHelpers";
 
@@ -27,9 +28,13 @@ export const restoreRevision = createAction({
       return;
     }
 
-    const match = matchPath<{ revisionId: string }>(location.pathname, {
-      path: matchDocumentHistory,
-    });
+    const match =
+      matchPath<{ revisionId: string }>(location.pathname, {
+        path: matchDocumentHistory,
+      }) ??
+      matchPath<{ revisionId: string }>(location.pathname, {
+        path: matchTableHistory,
+      });
     const revisionId = match?.params.revisionId;
 
     const document = stores.documents.get(activeDocumentId);
@@ -63,9 +68,13 @@ export const deleteRevision = createAction({
       return;
     }
 
-    const match = matchPath<{ revisionId: string }>(location.pathname, {
-      path: matchDocumentHistory,
-    });
+    const match =
+      matchPath<{ revisionId: string }>(location.pathname, {
+        path: matchDocumentHistory,
+      }) ??
+      matchPath<{ revisionId: string }>(location.pathname, {
+        path: matchTableHistory,
+      });
     const revisionId = match?.params.revisionId;
     if (revisionId) {
       const revision = stores.revisions.get(revisionId);

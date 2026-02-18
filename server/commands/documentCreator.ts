@@ -1,10 +1,12 @@
 import type { Optional } from "utility-types";
+import { DocumentKind } from "@shared/types";
 import { ProsemirrorHelper as SharedProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import { TextHelper } from "@shared/utils/TextHelper";
-import { Document } from "@server/models";
+import { Document, TableDocument } from "@server/models";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
 import { ProsemirrorHelper } from "@server/models/helpers/ProsemirrorHelper";
 import type { APIContext } from "@server/types";
+import tableCreator from "./tableCreator";
 
 type Props = Optional<
   Pick<
@@ -21,6 +23,7 @@ type Props = Optional<
     | "importId"
     | "apiImportId"
     | "template"
+    | "kind"
     | "fullWidth"
     | "sourceMetadata"
     | "editorVersion"
@@ -49,6 +52,7 @@ export default async function documentCreator(
     parentDocumentId,
     content,
     template,
+    kind,
     templateDocument,
     fullWidth,
     importId,
@@ -119,6 +123,7 @@ export default async function documentCreator(
     lastModifiedById: user.id,
     createdById: user.id,
     template,
+    kind: kind ?? DocumentKind.Doc,
     templateId,
     publishedAt,
     importId,
@@ -143,6 +148,48 @@ export default async function documentCreator(
     },
     { data: eventData }
   );
+
+  if (document.kind === DocumentKind.Table) {
+    const sourceTableDocumentId =
+      templateDocument?.kind === DocumentKind.Table
+        ? templateDocument.id
+        : undefined;
+
+    if (sourceTableDocumentId) {
+      const sourceTableDocument = await TableDocument.findByPk(
+        sourceTableDocumentId,
+        {
+          transaction,
+        }
+      );
+
+      if (sourceTableDocument) {
+        await TableDocument.upsert(
+          {
+            documentId: document.id,
+            schemaVersion: sourceTableDocument.schemaVersion,
+            snapshot: sourceTableDocument.snapshot,
+            state: sourceTableDocument.state
+              ? Buffer.from(sourceTableDocument.state)
+              : null,
+          },
+          {
+            transaction,
+          }
+        );
+      } else {
+        await tableCreator({
+          documentId: document.id,
+          transaction,
+        });
+      }
+    } else {
+      await tableCreator({
+        documentId: document.id,
+        transaction,
+      });
+    }
+  }
 
   if (publish) {
     if (!collectionId && !template) {

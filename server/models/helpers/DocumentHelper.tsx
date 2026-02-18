@@ -88,7 +88,7 @@ export class DocumentHelper {
       signedUrls?: number;
       /** Marks to remove from the document */
       removeMarks?: string[];
-      /** The base path to use for internal links (will replace /doc/) */
+      /** The base path to use for internal links (will replace /doc/ and /table/) */
       internalUrlBase?: string;
     }
   ): Promise<ProsemirrorData> {

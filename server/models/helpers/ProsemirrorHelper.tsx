@@ -298,8 +298,12 @@ export class ProsemirrorHelper {
     }
 
     function replaceUrl(url: string) {
-      // Only replace if the URL starts with /doc/ (or) /collection/ (not already in a share path)
-      if (url.startsWith("/doc/") || url.startsWith("/collection/")) {
+      // Only replace if the URL starts with /doc/, /table/, or /collection/ (not already in a share path)
+      if (
+        url.startsWith("/doc/") ||
+        url.startsWith("/table/") ||
+        url.startsWith("/collection/")
+      ) {
         return `${basePath}${url}`;
       }
       return url;

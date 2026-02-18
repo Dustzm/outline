@@ -11,4 +11,12 @@ describe("#sharedDocumentPath", () => {
       "/s/1c922644-40d8-41fe-98f9-df2b67239d45/doc/test-DjDlkBi77t"
     );
   });
+
+  test("should return share path for a table document", () => {
+    const shareId = "1c922644-40d8-41fe-98f9-df2b67239d45";
+    const tablePath = "/table/test-table-DjDlkBi77t";
+    expect(sharedModelPath(shareId, tablePath)).toBe(
+      "/s/1c922644-40d8-41fe-98f9-df2b67239d45/table/test-table-DjDlkBi77t"
+    );
+  });
 });

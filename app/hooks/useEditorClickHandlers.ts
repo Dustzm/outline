@@ -50,7 +50,9 @@ export default function useEditorClickHandlers({ shareId }: Params) {
         }
 
         // parse shareId from link
-        const linkShareId = navigateTo.match(/\/s\/([^/]+)\/doc\//)?.[1];
+        const linkShareId = navigateTo.match(
+          /\/s\/([^/]+)\/(?:doc|table)\//
+        )?.[1];
 
         // If we're navigating to an internal document link then prepend the
         // share route to the URL so that the document is loaded in context
@@ -58,6 +60,7 @@ export default function useEditorClickHandlers({ shareId }: Params) {
           shareId &&
           (!linkShareId || linkShareId === shareId) &&
           (navigateTo.includes("/doc/") ||
+            navigateTo.includes("/table/") ||
             navigateTo.includes("/collection/")) &&
           !navigateTo.includes(shareId)
         ) {

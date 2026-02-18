@@ -96,7 +96,7 @@ export function documentHistoryPath(
 export function updateDocumentPath(oldUrl: string, document: Document): string {
   // Update url to match the current one
   return oldUrl.replace(
-    new RegExp("/doc/([0-9a-zA-Z-_~]*-[a-zA-z0-9]{10,15})"),
+    new RegExp("/(?:doc|table)/([0-9a-zA-Z-_~]*-[a-zA-z0-9]{10,15})"),
     document.url
   );
 }
@@ -120,12 +120,34 @@ export function newDocumentPath(
     : `/doc/new${search ? `?${search}` : ""}`;
 }
 
+export function newTablePath(
+  collectionId?: string | null,
+  params: {
+    templateId?: string;
+  } = {}
+) {
+  const search = queryString.stringify({
+    ...params,
+    collectionId: collectionId ?? undefined,
+  });
+
+  return `/table/new${search ? `?${search}` : ""}`;
+}
+
 export function newNestedDocumentPath(parentDocumentId?: string): string {
   const search = parentDocumentId
     ? `?${queryString.stringify({ parentDocumentId })}`
     : "";
 
   return `/doc/new${search}`;
+}
+
+export function newNestedTablePath(parentDocumentId?: string): string {
+  const search = parentDocumentId
+    ? `?${queryString.stringify({ parentDocumentId })}`
+    : "";
+
+  return `/table/new${search}`;
 }
 
 export function searchPath({
@@ -172,3 +194,7 @@ export const matchDocumentSlug =
 export const matchDocumentEdit = `/doc/${matchDocumentSlug}/edit`;
 
 export const matchDocumentHistory = `/doc/${matchDocumentSlug}/history/:revisionId?`;
+
+export const matchTableEdit = `/table/${matchDocumentSlug}/edit`;
+
+export const matchTableHistory = `/table/${matchDocumentSlug}/history/:revisionId?`;

@@ -1,13 +1,13 @@
 import type { Location } from "history";
 import { observer } from "mobx-react";
-import { PlusIcon } from "outline-icons";
+import { DocumentIcon, PlusIcon, TableIcon } from "outline-icons";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useHistory } from "react-router-dom";
 import styled from "styled-components";
 import Icon from "@shared/components/Icon";
 import type { NavigationNode } from "@shared/types";
-import { UserPreference } from "@shared/types";
+import { DocumentKind, TeamPreference, UserPreference } from "@shared/types";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import { sortNavigationNodes } from "@shared/utils/collections";
 import { DocumentValidation } from "@shared/validations";
@@ -16,10 +16,15 @@ import type Document from "~/models/Document";
 import type { RefHandle } from "~/components/EditableTitle";
 import EditableTitle from "~/components/EditableTitle";
 import Fade from "~/components/Fade";
+import { DropdownMenu } from "~/components/Menu/DropdownMenu";
 import NudeButton from "~/components/NudeButton";
 import Tooltip from "~/components/Tooltip";
+import { createAction } from "~/actions";
+import { DocumentSection } from "~/actions/sections";
 import useBoolean from "~/hooks/useBoolean";
+import useCurrentTeam from "~/hooks/useCurrentTeam";
 import useCurrentUser from "~/hooks/useCurrentUser";
+import { useMenuAction } from "~/hooks/useMenuAction";
 import usePolicy from "~/hooks/usePolicy";
 import useStores from "~/hooks/useStores";
 import DocumentMenu from "~/menus/DocumentMenu";
@@ -40,6 +45,7 @@ import type UserMembership from "~/models/UserMembership";
 import type GroupMembership from "~/models/GroupMembership";
 import { ActionContextProvider } from "~/hooks/useActionContext";
 import { useDocumentMenuAction } from "~/hooks/useDocumentMenuAction";
+import type { Action } from "~/types";
 
 type Props = {
   node: NavigationNode;
@@ -80,6 +86,8 @@ function InnerDocumentLink(
   const editableTitleRef = React.useRef<RefHandle>(null);
   const sidebarContext = useSidebarContext();
   const user = useCurrentUser();
+  const team = useCurrentTeam();
+  const tableEnabled = !!team.getPreference(TeamPreference.TableBeta);
 
   React.useEffect(() => {
     if (
@@ -295,15 +303,17 @@ function InnerDocumentLink(
   const newChildTitleRef = React.useRef<RefHandle>(null);
   const [isAddingNewChild, setIsAddingNewChild, closeAddingNewChild] =
     useBoolean();
+  const [newChildKind, setNewChildKind] = React.useState(DocumentKind.Doc);
 
   const handleNewDoc = React.useCallback(
-    async (input) => {
+    async (input: string) => {
       try {
         newChildTitleRef.current?.setIsEditing(false);
         const newDocument = await documents.create(
           {
             collectionId: collection?.id,
             parentDocumentId: node.id,
+            kind: newChildKind,
             fullWidth:
               doc?.fullWidth ??
               user.getPreference(UserPreference.FullWidthDocuments),
@@ -316,6 +326,7 @@ function InnerDocumentLink(
         membership?.addDocument(newDocument, node.id);
 
         closeAddingNewChild();
+        setNewChildKind(DocumentKind.Doc);
         history.push({
           pathname: documentEditPath(newDocument),
           state: { sidebarContext },
@@ -333,8 +344,45 @@ function InnerDocumentLink(
       doc,
       history,
       closeAddingNewChild,
+      newChildKind,
+      setNewChildKind,
     ]
   );
+
+  const handleAddChild = React.useCallback(
+    (kind: DocumentKind) => {
+      setNewChildKind(kind);
+      setIsAddingNewChild();
+      setExpanded();
+    },
+    [setExpanded, setIsAddingNewChild]
+  );
+
+  const newChildActions = React.useMemo(
+    (): Action[] =>
+      [
+        createAction({
+          name: t("New document"),
+          section: DocumentSection,
+          icon: <DocumentIcon />,
+          perform: () => {
+            handleAddChild(DocumentKind.Doc);
+          },
+        }),
+        tableEnabled
+          ? createAction({
+              name: t("New table"),
+              section: DocumentSection,
+              icon: <TableIcon />,
+              perform: () => {
+                handleAddChild(DocumentKind.Table);
+              },
+            })
+          : undefined,
+      ].filter((action): action is Action => !!action),
+    [handleAddChild, t, tableEnabled]
+  );
+  const newChildMenuAction = useMenuAction(newChildActions);
 
   const contextMenuAction = useDocumentMenuAction({ documentId: node.id });
 
@@ -359,16 +407,20 @@ function InnerDocumentLink(
         <Fade>
           {can.createChildDocument && (
             <Tooltip content={t("New doc")}>
-              <NudeButton
-                aria-label={t("New nested document")}
-                onClick={(ev) => {
-                  ev.preventDefault();
-                  setIsAddingNewChild();
-                  setExpanded();
-                }}
+              <DropdownMenu
+                action={newChildMenuAction}
+                align="start"
+                ariaLabel={t("New")}
               >
-                <PlusIcon />
-              </NudeButton>
+                <NudeButton
+                  aria-label={t("New nested document")}
+                  onClick={(ev) => {
+                    ev.preventDefault();
+                  }}
+                >
+                  <PlusIcon />
+                </NudeButton>
+              </DropdownMenu>
             </Tooltip>
           )}
           <DocumentMenu
@@ -386,8 +438,7 @@ function InnerDocumentLink(
       isDraggingAnyDocument,
       can.createChildDocument,
       t,
-      setIsAddingNewChild,
-      setExpanded,
+      newChildMenuAction,
       handleRename,
       handleMenuOpen,
       handleMenuClose,
@@ -455,8 +506,11 @@ function InnerDocumentLink(
               title=""
               canUpdate
               isEditing
-              placeholder={`${t("New doc")}…`}
-              onCancel={closeAddingNewChild}
+              placeholder={`${newChildKind === DocumentKind.Table ? t("New table") : t("New doc")}…`}
+              onCancel={() => {
+                closeAddingNewChild();
+                setNewChildKind(DocumentKind.Doc);
+              }}
               onSubmit={handleNewDoc}
               maxLength={DocumentValidation.maxTitleLength}
               ref={newChildTitleRef}

@@ -2,10 +2,15 @@ import { faker } from "@faker-js/faker";
 import { addMinutes, subDays } from "date-fns";
 import {
   CollectionPermission,
+  DocumentKind,
   DocumentPermission,
   StatusFilter,
   UserRole,
 } from "@shared/types";
+import {
+  createTableCellKey,
+  createTableSnapshot,
+} from "@shared/collaboration/table";
 import { TextHelper } from "@shared/utils/TextHelper";
 import { createContext } from "@server/context";
 import { parser } from "@server/editor";
@@ -19,6 +24,7 @@ import {
   Event,
   GroupMembership,
   Relationship,
+  TableDocument,
 } from "@server/models";
 import { RelationshipType } from "@server/models/Relationship";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
@@ -2212,6 +2218,53 @@ describe("#documents.templatize", () => {
     expect(res.status).toBe(200);
     expect(body.data.publishedAt).toBeTruthy();
     expect(body.data.collectionId).toEqual(anotherCollection.id);
+  });
+
+  it("should copy table payload when templatizing a table document", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      createdById: user.id,
+      teamId: user.teamId,
+    });
+    const document = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+      kind: DocumentKind.Table,
+    });
+    const snapshot = createTableSnapshot({
+      rows: 1,
+      columns: 1,
+    });
+    const row = snapshot.rows[0];
+    const column = snapshot.columns[0];
+    snapshot.cells[createTableCellKey(row.id, column.id)] = {
+      value: "table template",
+      type: "text",
+    };
+
+    await TableDocument.upsert({
+      documentId: document.id,
+      schemaVersion: snapshot.schemaVersion,
+      snapshot,
+      state: null,
+    });
+
+    const res = await server.post("/api/documents.templatize", {
+      body: {
+        token: user.getJwtToken(),
+        id: document.id,
+        publish: false,
+      },
+    });
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.kind).toBe(DocumentKind.Table);
+
+    const templatedTableDocument = await TableDocument.findByPk(body.data.id, {
+      rejectOnEmpty: true,
+    });
+    expect(templatedTableDocument.snapshot).toEqual(snapshot);
   });
 });
 

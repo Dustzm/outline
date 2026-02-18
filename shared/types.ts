@@ -340,6 +340,8 @@ export enum TeamPreference {
   PreventDocumentEmbedding = "preventDocumentEmbedding",
   /** Who can see user email addresses. */
   EmailDisplay = "emailDisplay",
+  /** Whether the table interface is enabled for this workspace. */
+  TableBeta = "tableBeta",
 }
 
 export type TeamPreferences = {
@@ -355,7 +357,63 @@ export type TeamPreferences = {
   [TeamPreference.TocPosition]?: TOCPosition;
   [TeamPreference.PreventDocumentEmbedding]?: boolean;
   [TeamPreference.EmailDisplay]?: EmailDisplay;
+  [TeamPreference.TableBeta]?: boolean;
 };
+
+export enum DocumentKind {
+  Doc = "doc",
+  Table = "table",
+}
+
+export type TableCellType = "text" | "number";
+export type TableHorizontalAlign = "left" | "center" | "right";
+
+export interface TableCell {
+  value: string;
+  type: TableCellType;
+}
+
+export interface TableCellStyle {
+  hAlign: TableHorizontalAlign;
+  bold?: boolean;
+  italic?: boolean;
+  textColor?: string;
+  backgroundColor?: string;
+}
+
+export interface TableCellMerge {
+  rowSpan: number;
+  colSpan: number;
+}
+
+export interface TableColumn {
+  id: string;
+  name: string;
+  width: number;
+}
+
+export interface TableRow {
+  id: string;
+  height: number;
+}
+
+export interface TableSelection {
+  startRowId: string;
+  endRowId: string;
+  startColumnId: string;
+  endColumnId: string;
+}
+
+export interface TableSnapshot {
+  schemaVersion: number;
+  rows: TableRow[];
+  columns: TableColumn[];
+  cells: Record<string, TableCell>;
+  styles: Record<string, TableCellStyle>;
+  cellStyles: Record<string, string>;
+  merges: Record<string, TableCellMerge>;
+  mergeRefs: Record<string, string>;
+}
 
 export enum NavigationNodeType {
   Collection = "collection",
@@ -368,6 +426,7 @@ export type NavigationNode = {
   id: string;
   title: string;
   url: string;
+  kind?: DocumentKind;
   emoji?: string;
   icon?: string;
   color?: string;

@@ -9,6 +9,7 @@ import {
   UnstarredIcon,
   DocumentIcon,
   NewDocumentIcon,
+  TableIcon,
   ShapesIcon,
   ImportIcon,
   PinIcon,
@@ -36,7 +37,7 @@ import {
 import { toast } from "sonner";
 import Icon from "@shared/components/Icon";
 import type { NavigationNode } from "@shared/types";
-import { ExportContentType, TeamPreference } from "@shared/types";
+import { DocumentKind, ExportContentType, TeamPreference } from "@shared/types";
 import { getEventFiles } from "@shared/utils/files";
 import { Week } from "@shared/utils/time";
 import type UserMembership from "~/models/UserMembership";
@@ -69,7 +70,9 @@ import {
   documentHistoryPath,
   homePath,
   newDocumentPath,
+  newTablePath,
   newNestedDocumentPath,
+  newNestedTablePath,
   searchPath,
   documentPath,
   urlify,
@@ -186,6 +189,38 @@ export const createDocument = createInternalLinkAction({
   },
 });
 
+export const createTable = createInternalLinkAction({
+  name: ({ t }) => t("New table"),
+  analyticsName: "New table",
+  section: DocumentSection,
+  icon: <TableIcon />,
+  shortcut: ["Shift+n"],
+  keywords: "create table",
+  visible: ({ currentTeamId, activeCollectionId, stores }) => {
+    if (
+      activeCollectionId &&
+      !stores.policies.abilities(activeCollectionId).createDocument
+    ) {
+      return false;
+    }
+
+    return (
+      !!currentTeamId &&
+      stores.policies.abilities(currentTeamId).createDocument &&
+      !!stores.auth.team?.getPreference(TeamPreference.TableBeta)
+    );
+  },
+  to: ({ activeCollectionId, sidebarContext }) => {
+    const [pathname, search] = newTablePath(activeCollectionId).split("?");
+
+    return {
+      pathname,
+      search,
+      state: { sidebarContext },
+    };
+  },
+});
+
 export const createDraftDocument = createInternalLinkAction({
   name: ({ t }) => t("New draft"),
   analyticsName: "New document",
@@ -225,17 +260,29 @@ export const createDocumentFromTemplate = createInternalLinkAction({
       return false;
     }
 
+    if (
+      document.kind === DocumentKind.Table &&
+      !stores.auth.team?.getPreference(TeamPreference.TableBeta)
+    ) {
+      return false;
+    }
+
     if (activeCollectionId) {
       return stores.policies.abilities(activeCollectionId).createDocument;
     }
     return stores.policies.abilities(currentTeamId).createDocument;
   },
-  to: ({ activeDocumentId, activeCollectionId, sidebarContext }) => {
+  to: ({ activeDocumentId, activeCollectionId, sidebarContext, stores }) => {
     if (!activeDocumentId || !activeCollectionId) {
       return "";
     }
+    const templateDocument = stores.documents.get(activeDocumentId);
+    const pathGenerator =
+      templateDocument?.kind === DocumentKind.Table
+        ? newTablePath
+        : newDocumentPath;
 
-    const [pathname, search] = newDocumentPath(activeCollectionId, {
+    const [pathname, search] = pathGenerator(activeCollectionId, {
       templateId: activeDocumentId,
     }).split("?");
 
@@ -261,6 +308,29 @@ export const createNestedDocument = createInternalLinkAction({
   to: ({ activeDocumentId, sidebarContext }) => {
     const [pathname, search] =
       newNestedDocumentPath(activeDocumentId).split("?");
+
+    return {
+      pathname,
+      search,
+      state: { sidebarContext },
+    };
+  },
+});
+
+export const createNestedTable = createInternalLinkAction({
+  name: ({ t }) => t("New nested table"),
+  analyticsName: "New table",
+  section: ActiveDocumentSection,
+  icon: <TableIcon />,
+  keywords: "create table",
+  visible: ({ currentTeamId, activeDocumentId, stores }) =>
+    !!currentTeamId &&
+    !!activeDocumentId &&
+    stores.policies.abilities(currentTeamId).createDocument &&
+    stores.policies.abilities(activeDocumentId).createChildDocument &&
+    !!stores.auth.team?.getPreference(TeamPreference.TableBeta),
+  to: ({ activeDocumentId, sidebarContext }) => {
+    const [pathname, search] = newNestedTablePath(activeDocumentId).split("?");
 
     return {
       pathname,
@@ -1455,8 +1525,10 @@ export const rootDocumentActions = [
   openDocument,
   archiveDocument,
   createDocument,
+  createTable,
   createDraftDocument,
   createNestedDocument,
+  createNestedTable,
   createTemplateFromDocument,
   deleteDocument,
   importDocument,

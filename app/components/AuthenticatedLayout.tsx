@@ -94,9 +94,14 @@ const AuthenticatedLayout: React.FC = ({ children }: Props) => {
   const showHistory =
     !!matchPath(location.pathname, {
       path: matchDocumentHistory,
-    }) && can.listRevisions;
+    }) &&
+    can.listRevisions;
+  const isDocumentRoute = !!matchPath(location.pathname, {
+    path: `/doc/${slug}`,
+  });
   const showComments =
     !showHistory &&
+    isDocumentRoute &&
     can.comment &&
     ui.activeDocumentId &&
     ui.commentsExpanded &&

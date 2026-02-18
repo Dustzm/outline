@@ -43,4 +43,18 @@ describe("#parseDocumentSlug", () => {
       "my-doc-y4j4tR4UuV"
     );
   });
+
+  it("should work with table path", () => {
+    expect(parseDocumentSlug("/table/my-table-y4j4tR4UuV")).toEqual(
+      "my-table-y4j4tR4UuV"
+    );
+  });
+
+  it("should work with table url and edit path", () => {
+    expect(
+      parseDocumentSlug(
+        "http://mywiki.getoutline.com/table/my-table-y4j4tR4UuV/edit"
+      )
+    ).toEqual("my-table-y4j4tR4UuV");
+  });
 });

@@ -20,6 +20,8 @@ export default function parseDocumentSlug(url: string) {
   }
 
   const split = parsed.split("/");
-  const indexOfDoc = split.indexOf("doc");
-  return split[indexOfDoc + 1] ?? undefined;
+  const indexOfDocument = split.findIndex(
+    (segment) => segment === "doc" || segment === "table"
+  );
+  return indexOfDocument >= 0 ? split[indexOfDocument + 1] : undefined;
 }

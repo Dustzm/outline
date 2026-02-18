@@ -2,6 +2,7 @@ import type formidable from "formidable";
 import isEmpty from "lodash/isEmpty";
 import { z } from "zod";
 import {
+  DocumentKind,
   DirectionFilter,
   DocumentPermission,
   StatusFilter,
@@ -422,6 +423,9 @@ export const DocumentsCreateSchema = BaseSchema.extend({
 
     /** Whether this should be considered a template */
     template: z.boolean().optional(),
+
+    /** The kind of document to create */
+    kind: z.nativeEnum(DocumentKind).optional(),
   }),
 }).refine(
   (req) =>

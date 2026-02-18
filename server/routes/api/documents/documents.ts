@@ -16,10 +16,12 @@ import { randomUUID } from "node:crypto";
 import type { DirectionFilter, SortFilter } from "@shared/types";
 import { type NavigationNode } from "@shared/types";
 import {
+  DocumentKind,
   FileOperationFormat,
   FileOperationState,
   FileOperationType,
   StatusFilter,
+  TeamPreference,
   UserRole,
 } from "@shared/types";
 import { subtractDate } from "@shared/utils/date";
@@ -30,6 +32,7 @@ import documentLoader from "@server/commands/documentLoader";
 import documentMover from "@server/commands/documentMover";
 import documentPermanentDeleter from "@server/commands/documentPermanentDeleter";
 import documentUpdater from "@server/commands/documentUpdater";
+import tableCreator from "@server/commands/tableCreator";
 import env from "@server/env";
 import {
   InvalidRequestError,
@@ -59,6 +62,7 @@ import {
   GroupUser,
   GroupMembership,
   FileOperation,
+  TableDocument,
 } from "@server/models";
 import AttachmentHelper from "@server/models/helpers/AttachmentHelper";
 import { DocumentHelper } from "@server/models/helpers/DocumentHelper";
@@ -1252,12 +1256,40 @@ router.post(
       lastModifiedById: user.id,
       createdById: user.id,
       template: true,
+      kind: original.kind,
       icon: original.icon,
       color: original.color,
       title: original.title,
       text: original.text,
       content: original.content,
     });
+
+    if (original.kind === DocumentKind.Table) {
+      const sourceTableDocument = await TableDocument.findByPk(original.id, {
+        transaction,
+      });
+
+      if (sourceTableDocument) {
+        await TableDocument.upsert(
+          {
+            documentId: document.id,
+            schemaVersion: sourceTableDocument.schemaVersion,
+            snapshot: sourceTableDocument.snapshot,
+            state: sourceTableDocument.state
+              ? Buffer.from(sourceTableDocument.state)
+              : null,
+          },
+          {
+            transaction,
+          }
+        );
+      } else {
+        await tableCreator({
+          documentId: document.id,
+          transaction,
+        });
+      }
+    }
 
     // reload to get all of the data needed to present (user, collection etc)
     const reloaded = await Document.findByPk(document.id, {
@@ -1666,12 +1698,20 @@ router.post(
       fullWidth,
       templateId,
       template,
+      kind,
       createdAt,
     } = ctx.input.body;
     const editorVersion = ctx.headers["x-editor-version"] as string | undefined;
 
     const { transaction } = ctx.state;
     const { user } = ctx.state.auth;
+
+    if (
+      kind === DocumentKind.Table &&
+      !user.team?.getPreference(TeamPreference.TableBeta)
+    ) {
+      throw ValidationError("Tables feature is disabled for this workspace");
+    }
 
     let collection;
 
@@ -1732,6 +1772,7 @@ router.post(
       parentDocumentId,
       templateDocument,
       template,
+      kind,
       fullWidth,
       editorVersion,
     });

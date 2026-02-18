@@ -1,25 +1,31 @@
 import { observer } from "mobx-react";
-import { EditIcon, PlusIcon } from "outline-icons";
+import { DocumentIcon, EditIcon, PlusIcon, TableIcon } from "outline-icons";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { TeamPreference } from "@shared/types";
 import type Collection from "~/models/Collection";
 import { Action, Separator } from "~/components/Actions";
 import Button from "~/components/Button";
 import Tooltip from "~/components/Tooltip";
 import usePolicy from "~/hooks/usePolicy";
 import CollectionMenu from "~/menus/CollectionMenu";
+import { DropdownMenu } from "~/components/Menu/DropdownMenu";
 import {
   collectionEditPath,
   collectionPath,
   newDocumentPath,
+  newTablePath,
 } from "~/utils/routeHelpers";
 import useCurrentUser from "~/hooks/useCurrentUser";
+import useCurrentTeam from "~/hooks/useCurrentTeam";
 import type { SidebarContextType } from "~/components/Sidebar/components/SidebarContext";
 import { CollectionTab } from "./Navigation";
 import lazyWithRetry from "~/utils/lazyWithRetry";
 import history from "~/utils/history";
 import RegisterKeyDown from "~/components/RegisterKeyDown";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
+import { createInternalLinkAction } from "~/actions";
+import { DocumentSection } from "~/actions/sections";
+import { useMenuAction } from "~/hooks/useMenuAction";
 
 const ShareButton = lazyWithRetry(() => import("./ShareButton"));
 
@@ -36,6 +42,35 @@ function Actions({ collection, isEditing, sidebarContext }: Props) {
   const { t } = useTranslation();
   const can = usePolicy(collection);
   const user = useCurrentUser();
+  const team = useCurrentTeam();
+  const tableEnabled = !!team.getPreference(TeamPreference.TableBeta);
+  const newActions = useMemo(
+    () => {
+      const nextActions = [
+        createInternalLinkAction({
+          name: t("New document"),
+          section: DocumentSection,
+          icon: <DocumentIcon />,
+          to: newDocumentPath(collection.id),
+        }),
+      ];
+
+      if (tableEnabled) {
+        nextActions.push(
+          createInternalLinkAction({
+              name: t("New table"),
+              section: DocumentSection,
+              icon: <TableIcon />,
+              to: newTablePath(collection.id),
+            })
+        );
+      }
+
+      return nextActions;
+    },
+    [collection.id, t, tableEnabled]
+  );
+  const newRootAction = useMenuAction(newActions);
 
   const goToEdit = useCallback(() => {
     history.push({
@@ -86,15 +121,19 @@ function Actions({ collection, isEditing, sidebarContext }: Props) {
               shortcut="n"
               placement="bottom"
             >
-              <Button
-                as={Link}
-                to={collection ? newDocumentPath(collection.id) : ""}
-                disabled={!collection}
-                icon={<PlusIcon />}
-                neutral={isEditing}
+              <DropdownMenu
+                action={newRootAction}
+                align="end"
+                ariaLabel={t("New")}
               >
-                {t("New doc")}
-              </Button>
+                <Button
+                  disabled={!collection}
+                  icon={<PlusIcon />}
+                  neutral={isEditing}
+                >
+                  {t("New doc")}
+                </Button>
+              </DropdownMenu>
             </Tooltip>
           </Action>
           <Separator />

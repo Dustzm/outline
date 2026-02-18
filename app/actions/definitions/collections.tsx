@@ -8,6 +8,7 @@ import {
   ImportIcon,
   SortManualIcon,
   NewDocumentIcon,
+  TableIcon,
   PadlockIcon,
   PlusIcon,
   RestoreIcon,
@@ -36,11 +37,13 @@ import { ActiveCollectionSection, CollectionSection } from "~/actions/sections";
 import { setPersistedState } from "~/hooks/usePersistedState";
 import {
   newDocumentPath,
+  newTablePath,
   newTemplatePath,
   searchPath,
 } from "~/utils/routeHelpers";
 import ExportDialog from "~/components/ExportDialog";
 import { getEventFiles } from "@shared/utils/files";
+import { TeamPreference } from "@shared/types";
 import history from "~/utils/history";
 import lazyWithRetry from "~/utils/lazyWithRetry";
 
@@ -508,6 +511,29 @@ export const createDocument = createInternalLinkAction({
   to: ({ getActiveModel, sidebarContext }) => {
     const collection = getActiveModel(Collection);
     const [pathname, search] = newDocumentPath(collection?.id).split("?");
+
+    return {
+      pathname,
+      search,
+      state: { sidebarContext },
+    };
+  },
+});
+
+export const createTable = createInternalLinkAction({
+  name: ({ t }) => t("New table"),
+  analyticsName: "New table",
+  section: ActiveCollectionSection,
+  icon: <TableIcon />,
+  keywords: "new create table",
+  visible: ({ getActivePolicies, stores }) =>
+    !!stores.auth.team?.getPreference(TeamPreference.TableBeta) &&
+    getActivePolicies(Collection).some(
+      (policy) => policy.abilities.createDocument
+    ),
+  to: ({ getActiveModel, sidebarContext }) => {
+    const collection = getActiveModel(Collection);
+    const [pathname, search] = newTablePath(collection?.id).split("?");
 
     return {
       pathname,

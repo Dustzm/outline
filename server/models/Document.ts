@@ -23,6 +23,7 @@ import {
   BeforeCreate,
   BeforeUpdate,
   HasMany,
+  HasOne,
   BeforeSave,
   DefaultScope,
   AfterCreate,
@@ -39,10 +40,11 @@ import {
 } from "sequelize-typescript";
 import { MaxLength } from "class-validator";
 import isUUID from "validator/lib/isUUID";
-import type {
-  NavigationNode,
-  ProsemirrorData,
-  SourceMetadata,
+import {
+  DocumentKind,
+  type NavigationNode,
+  type ProsemirrorData,
+  type SourceMetadata,
 } from "@shared/types";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import { UrlHelper } from "@shared/utils/UrlHelper";
@@ -61,6 +63,7 @@ import Relationship from "./Relationship";
 import Revision from "./Revision";
 import Star from "./Star";
 import Team from "./Team";
+import TableDocument from "./TableDocument";
 import User from "./User";
 import UserMembership from "./UserMembership";
 import View from "./View";
@@ -306,6 +309,10 @@ class Document extends ArchivableModel<
   @Column
   template: boolean;
 
+  @Default(DocumentKind.Doc)
+  @Column(DataType.STRING)
+  kind: DocumentKind;
+
   @Default(false)
   @Column
   fullWidth: boolean;
@@ -407,6 +414,7 @@ class Document extends ArchivableModel<
     return Document.getPath({
       title: this.title,
       urlId: this.urlId,
+      kind: this.kind,
     });
   }
 
@@ -425,17 +433,27 @@ class Document extends ArchivableModel<
     return `collaborators:${documentId}`;
   }
 
-  static getPath({ title, urlId }: { title: string; urlId: string }) {
+  static getPath({
+    title,
+    urlId,
+    kind = DocumentKind.Doc,
+  }: {
+    title: string;
+    urlId: string;
+    kind?: DocumentKind;
+  }) {
+    const prefix = kind === DocumentKind.Table ? "/table" : "/doc";
+
     if (!title.length) {
-      return `/doc/untitled-${urlId}`;
+      return `${prefix}/untitled-${urlId}`;
     }
     const slugifiedTitle = slugify(title);
     // If the slugified title is empty (e.g., title only had special characters),
     // use "untitled" as a fallback to prevent empty URL segments
     if (!slugifiedTitle) {
-      return `/doc/untitled-${urlId}`;
+      return `${prefix}/untitled-${urlId}`;
     }
-    return `/doc/${slugifiedTitle}-${urlId}`;
+    return `${prefix}/${slugifiedTitle}-${urlId}`;
   }
 
   // hooks
@@ -454,7 +472,8 @@ class Document extends ArchivableModel<
       !(
         model.changed("title") ||
         model.changed("icon") ||
-        model.changed("color")
+        model.changed("color") ||
+        model.changed("kind")
       ) ||
       !model.collectionId
     ) {
@@ -680,6 +699,9 @@ class Document extends ArchivableModel<
 
   @HasMany(() => View)
   views: View[];
+
+  @HasOne(() => TableDocument, "documentId")
+  table: TableDocument | null;
 
   /**
    * Returns an array of unique userIds that are members of a document
@@ -1303,6 +1325,7 @@ class Document extends ArchivableModel<
       id: this.id,
       title: this.title,
       url: this.url,
+      kind: this.kind,
       icon: isNil(this.icon) ? undefined : this.icon,
       color: isNil(this.color) ? undefined : this.color,
       children,

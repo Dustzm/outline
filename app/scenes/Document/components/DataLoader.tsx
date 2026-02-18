@@ -2,7 +2,7 @@ import { observer } from "mobx-react";
 import * as React from "react";
 import type { RouteComponentProps, StaticContext } from "react-router";
 import { useLocation } from "react-router";
-import { TeamPreference } from "@shared/types";
+import { DocumentKind, TeamPreference } from "@shared/types";
 import { ProsemirrorHelper } from "@shared/utils/ProsemirrorHelper";
 import { RevisionHelper } from "@shared/utils/RevisionHelper";
 import type Document from "~/models/Document";
@@ -26,7 +26,11 @@ import {
   PaymentRequiredError,
 } from "~/utils/errors";
 import history from "~/utils/history";
-import { matchDocumentEdit, settingsPath } from "~/utils/routeHelpers";
+import {
+  matchDocumentEdit,
+  matchTableEdit,
+  settingsPath,
+} from "~/utils/routeHelpers";
 import Loading from "./Loading";
 import MarkAsViewed from "./MarkAsViewed";
 
@@ -83,7 +87,9 @@ function DataLoader({ match, children }: Props) {
     : undefined;
 
   const isEditRoute =
-    match.path === matchDocumentEdit || match.path.startsWith(settingsPath());
+    match.path === matchDocumentEdit ||
+    match.path === matchTableEdit ||
+    match.path.startsWith(settingsPath());
   const isEditing = isEditRoute || !user?.separateEditMode;
   const can = usePolicy(document);
   const location = useLocation<LocationState>();
@@ -119,7 +125,12 @@ function DataLoader({ match, children }: Props) {
 
   React.useEffect(() => {
     async function fetchViews() {
-      if (document?.id && !document?.isDeleted && !revisionId) {
+      if (
+        document?.id &&
+        !document?.isDeleted &&
+        !revisionId &&
+        document.kind !== DocumentKind.Table
+      ) {
         try {
           await views.fetchPage({
             documentId: document.id,
@@ -130,7 +141,7 @@ function DataLoader({ match, children }: Props) {
       }
     }
     void fetchViews();
-  }, [document?.id, document?.isDeleted, revisionId, views]);
+  }, [document?.id, document?.isDeleted, document?.kind, revisionId, views]);
 
   const onCreateLink = React.useCallback(
     async (params: Properties<Document>, nested?: boolean) => {
@@ -157,6 +168,19 @@ function DataLoader({ match, children }: Props) {
 
   React.useEffect(() => {
     if (document) {
+      if (
+        document.kind === DocumentKind.Table &&
+        location.pathname.startsWith("/doc/")
+      ) {
+        history.replace({
+          pathname: location.pathname.replace(/^\/doc\//, "/table/"),
+          search: location.search,
+          hash: location.hash,
+          state: location.state,
+        });
+        return;
+      }
+
       // sets the current document as active in the sidebar
       ui.setActiveDocument(document);
 
@@ -167,9 +191,14 @@ function DataLoader({ match, children }: Props) {
         return;
       }
 
-      // Prevents unauthorized request to load share information for the document
-      // when viewing a public share link
-      if (can.read && !document.isDeleted && !revisionId) {
+      // Table pages use a dedicated scene and should not trigger document-side
+      // comments/shares loaders to avoid request storms while redirecting.
+      if (
+        document.kind !== DocumentKind.Table &&
+        can.read &&
+        !document.isDeleted &&
+        !revisionId
+      ) {
         if (team.getPreference(TeamPreference.Commenting)) {
           void comments.fetchAll({
             documentId: document.id,
@@ -190,6 +219,10 @@ function DataLoader({ match, children }: Props) {
     can.update,
     document,
     isEditRoute,
+    location.hash,
+    location.pathname,
+    location.search,
+    location.state,
     comments,
     team,
     shares,

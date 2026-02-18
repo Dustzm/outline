@@ -34,6 +34,7 @@ export const TeamPreferenceDefaults: TeamPreferences = {
   [TeamPreference.TocPosition]: TOCPosition.Left,
   [TeamPreference.PreventDocumentEmbedding]: false,
   [TeamPreference.EmailDisplay]: EmailDisplay.Members,
+  [TeamPreference.TableBeta]: true,
 };
 
 export const UserPreferenceDefaults: UserPreferences = {

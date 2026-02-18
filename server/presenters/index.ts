@@ -29,6 +29,7 @@ import presentTeam from "./team";
 import presentUser from "./user";
 import presentView from "./view";
 import presentEmoji from "./emoji";
+import presentTableDocument from "./tableDocument";
 
 export {
   presentApiKey,
@@ -63,4 +64,5 @@ export {
   presentUser,
   presentView,
   presentEmoji,
+  presentTableDocument,
 };

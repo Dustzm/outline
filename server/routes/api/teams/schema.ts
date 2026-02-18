@@ -65,6 +65,8 @@ export const TeamsUpdateSchema = BaseSchema.extend({
         emailDisplay: z.nativeEnum(EmailDisplay).optional(),
         /** Whether to prevent shared documents from being embedded in iframes on external websites. */
         preventDocumentEmbedding: z.boolean().optional(),
+        /** Whether the table interface is enabled. */
+        tableBeta: z.boolean().optional(),
       })
       .optional(),
   }),

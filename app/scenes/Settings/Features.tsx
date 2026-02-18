@@ -33,6 +33,15 @@ function Features() {
     [team, t]
   );
 
+  const handleTableBetaChange = React.useCallback(
+    async (checked: boolean) => {
+      team.setPreference(TeamPreference.TableBeta, checked);
+      await team.save();
+      toast.success(t("Settings saved"));
+    },
+    [team, t]
+  );
+
   return (
     <Scene title={t("Features")} icon={<BeakerIcon />}>
       <Heading>{t("Features")}</Heading>
@@ -68,6 +77,20 @@ function Features() {
           name={TeamPreference.Commenting}
           checked={team.getPreference(TeamPreference.Commenting)}
           onChange={handleCommentingChange}
+        />
+      </SettingRow>
+      <SettingRow
+        name={TeamPreference.TableBeta}
+        label={t("Tables")}
+        description={t(
+          "When enabled team members can create and edit documents in the table interface."
+        )}
+      >
+        <Switch
+          id={TeamPreference.TableBeta}
+          name={TeamPreference.TableBeta}
+          checked={team.getPreference(TeamPreference.TableBeta)}
+          onChange={handleTableBetaChange}
         />
       </SettingRow>
     </Scene>

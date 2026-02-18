@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useParams } from "react-router-dom";
 import styled, { ThemeProvider } from "styled-components";
 import { s } from "@shared/styles";
-import type { NavigationNode } from "@shared/types";
+import { DocumentKind, type NavigationNode } from "@shared/types";
 import Collection from "~/models/Collection";
 import Document from "~/models/Document";
 import type Share from "~/models/Share";
@@ -29,6 +29,7 @@ import Loading from "../Document/components/Loading";
 import ErrorOffline from "../Errors/ErrorOffline";
 import { Collection as CollectionScene } from "./Collection";
 import { Document as DocumentScene } from "./Document";
+import { Table as TableScene } from "./Table";
 import DelayedMount from "~/components/DelayedMount";
 import lazyWithRetry from "~/utils/lazyWithRetry";
 import { ShareContext } from "@shared/hooks/useShare";
@@ -250,7 +251,11 @@ function SharedScene() {
               sidebar={hasSidebar ? <Sidebar share={share} /> : null}
             >
               {model instanceof Document ? (
-                <DocumentScene document={model} />
+                model.kind === DocumentKind.Table ? (
+                  <TableScene document={model} />
+                ) : (
+                  <DocumentScene document={model} />
+                )
               ) : model instanceof Collection ? (
                 <CollectionScene collection={model} />
               ) : null}

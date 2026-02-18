@@ -1,4 +1,10 @@
+import {
+  createTableCellKey,
+  createTableSnapshot,
+} from "@shared/collaboration/table";
+import { DocumentKind } from "@shared/types";
 import { createContext } from "@server/context";
+import { TableDocument } from "@server/models";
 import { sequelize } from "@server/storage/database";
 import {
   buildCollection,
@@ -199,5 +205,54 @@ describe("documentDuplicator", () => {
       childDocument.id
     );
     expect(duplicatedChild?.sourceMetadata?.fileName).toEqual("child.md");
+  });
+
+  it("should duplicate table payload for table documents", async () => {
+    const user = await buildUser();
+    const collection = await buildCollection({
+      userId: user.id,
+      teamId: user.teamId,
+    });
+    const original = await buildDocument({
+      userId: user.id,
+      teamId: user.teamId,
+      collectionId: collection.id,
+      kind: DocumentKind.Table,
+    });
+
+    const snapshot = createTableSnapshot({
+      rows: 1,
+      columns: 1,
+    });
+    const row = snapshot.rows[0];
+    const column = snapshot.columns[0];
+    const key = createTableCellKey(row.id, column.id);
+    snapshot.cells[key] = {
+      value: "42",
+      type: "number",
+    };
+
+    await TableDocument.upsert({
+      documentId: original.id,
+      schemaVersion: snapshot.schemaVersion,
+      snapshot,
+      state: null,
+    });
+
+    const duplicatedDocuments = await withAPIContext(user, (ctx) =>
+      documentDuplicator(ctx, {
+        document: original,
+        collection: original.collection,
+      })
+    );
+
+    expect(duplicatedDocuments).toHaveLength(1);
+    const duplicated = duplicatedDocuments[0];
+    const duplicatedTable = await TableDocument.findByPk(duplicated.id, {
+      rejectOnEmpty: true,
+    });
+
+    expect(duplicated.kind).toBe(DocumentKind.Table);
+    expect(duplicatedTable.snapshot).toEqual(snapshot);
   });
 });

@@ -14,6 +14,7 @@ import {
   subscribeCollection,
   unsubscribeCollection,
   createDocument,
+  createTable,
   exportCollection,
   importDocument,
   sortCollection,
@@ -46,6 +47,7 @@ export function useCollectionMenuAction({ collectionId, onRename }: Props) {
       unsubscribeCollection,
       ActionSeparator,
       createDocument,
+      createTable,
       importDocument,
       ActionSeparator,
       createAction({

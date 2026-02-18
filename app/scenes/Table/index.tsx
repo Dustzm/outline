@@ -43,7 +43,6 @@ import type DocumentModel from "~/models/Document";
 import CenteredContent from "~/components/CenteredContent";
 import Flex from "~/components/Flex";
 import PlaceholderDocument from "~/components/PlaceholderDocument";
-import Text from "~/components/Text";
 import Error404 from "~/scenes/Errors/Error404";
 import MarkAsViewed from "~/scenes/Document/components/MarkAsViewed";
 import TableContextMenu from "~/scenes/Table/components/ContextMenu";
@@ -874,6 +873,19 @@ function TableGrid({
     }
   }, []);
 
+  const focusGridViewport = useCallback(() => {
+    const viewport = parentRef.current;
+    if (!viewport) {
+      return;
+    }
+
+    try {
+      viewport.focus({ preventScroll: true });
+    } catch {
+      viewport.focus();
+    }
+  }, []);
+
   const endDragSelection = useCallback(
     (skipNextClick: boolean) => {
       if (!isDraggingRef.current) {
@@ -1023,12 +1035,13 @@ function TableGrid({
       updateSelection(
         ensureCellSelection(anchorPosition.rowId, anchorPosition.columnId)
       );
-      parentRef.current?.focus();
+      focusGridViewport();
       event.currentTarget.setPointerCapture(event.pointerId);
     },
     [
       editingCellKey,
       ensureCellSelection,
+      focusGridViewport,
       readOnly,
       resolveAnchorPosition,
       updateSelection,
@@ -1776,7 +1789,7 @@ function TableGrid({
                 title={column.name}
                 onClick={(event) => {
                   handleColumnHeaderClick(column.id, event.shiftKey);
-                  parentRef.current?.focus();
+                  focusGridViewport();
                 }}
                 onContextMenu={() => {
                   if (isDraggingRef.current) {
@@ -1817,7 +1830,7 @@ function TableGrid({
                 }}
                 onClick={(event) => {
                   handleRowHeaderClick(row.id, event.shiftKey);
-                  parentRef.current?.focus();
+                  focusGridViewport();
                 }}
                 onContextMenu={() => {
                   if (isDraggingRef.current) {
@@ -1891,7 +1904,7 @@ function TableGrid({
                   role="gridcell"
                   onClick={(event) => {
                     handleCellClick(anchorRowId, anchorColumnId, event.shiftKey);
-                    parentRef.current?.focus();
+                    focusGridViewport();
                   }}
                   onPointerDown={(event) =>
                     handleCellPointerDown(event, anchorRowId, anchorColumnId)
@@ -1917,7 +1930,7 @@ function TableGrid({
                       rowId: anchorRowId,
                       columnId: anchorColumnId,
                     });
-                    parentRef.current?.focus();
+                    focusGridViewport();
                   }}
                   onDoubleClick={() => {
                     if (readOnly) {
@@ -2961,7 +2974,12 @@ function TableScene(props: Props) {
       merged = mergeCellsInBounds(nextSnapshot, toolbarSelectionBounds);
     });
     if (!merged) {
-      toast.error(t("Unable to merge cells due to conflicting merged ranges"));
+      toast.error(
+        t([
+          "Unable to merge cells due to conflicting merged ranges",
+          "Sorry, an error occurred.",
+        ])
+      );
     }
   }, [applySnapshotMutation, t, toolbarSelectionBounds]);
 
@@ -3091,11 +3109,6 @@ function TableScene(props: Props) {
           onToggleFormatPainter={handleToggleFormatPainter}
         />
       )}
-      <Description type="secondary">
-        {canUpdate
-          ? t("Double-click a cell to edit. Changes sync in real time.")
-          : t("Read only table")}
-      </Description>
       <TableGrid
         key={document.id}
         snapshot={snapshot}
@@ -3120,11 +3133,6 @@ const Container = styled(Flex)`
   min-height: 0;
   padding: 0;
   gap: 0;
-`;
-
-const Description = styled(Text)`
-  margin: 0;
-  padding: 8px 20px 12px;
 `;
 
 const GridViewport = styled.div`
